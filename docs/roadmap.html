@@ -1,0 +1,2612 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дорожная карта Conchy OS</title>
+<meta name="description" content="Дорожная карта Conchy OS: вехи, фазы и пункты с критериями готовности для людей и ИИ-агентов.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<!--
+  ДЛЯ ИИ-АГЕНТОВ: все данные карты лежат в <script id="roadmap-data" type="application/json"> ниже.
+  Структура: phases[] → epics[] → tasks[] {id, title, priority, milestone, status, repos, depends, why, steps, done_when}.
+  Задачу называют по id, например «1.1.2». Перед работой проверь depends и решения decisions[].affects.
+-->
+<style>
+/* Layout: horizontal strip of phase columns (like conchy-wm), then one long filtered task list */
+:root {
+  --bg: #f2f4f6;
+  --surface: #ffffff;
+  --sunken: #e8ecf0;
+  --ink: #15212c;
+  --muted: #566573;
+  --line: #d8dfe5;
+  --accent: #0b6a85;
+  --accent-soft: #dcedf2;
+  --nacre: #b8506d;
+  --nacre-soft: #f6e3e8;
+  --ok: #2c7a4b;
+  --ok-soft: #e0f0e5;
+  --warn: #9a6410;
+  --warn-soft: #f7ebd5;
+  --probe: #5b4fae;
+  --probe-soft: #e9e6f7;
+  --font-display: "Unbounded", "Onest", system-ui, sans-serif;
+  --font-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d141a; --surface: #141e26; --sunken: #0f181f; --ink: #e1e8ee; --muted: #8e9daa; --line: #243240;
+    --accent: #5bbdd8; --accent-soft: #143340; --nacre: #e88aa4; --nacre-soft: #3a1d27;
+    --ok: #6fcf95; --ok-soft: #173325; --warn: #e6b45c; --warn-soft: #382a12; --probe: #a99cf0; --probe-soft: #26214a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d141a; --surface: #141e26; --sunken: #0f181f; --ink: #e1e8ee; --muted: #8e9daa; --line: #243240;
+  --accent: #5bbdd8; --accent-soft: #143340; --nacre: #e88aa4; --nacre-soft: #3a1d27;
+  --ok: #6fcf95; --ok-soft: #173325; --warn: #e6b45c; --warn-soft: #382a12; --probe: #a99cf0; --probe-soft: #26214a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+  margin: 0;
+}
+.wrap { max-width: 1120px; margin: 0 auto; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; font-weight: 700; }
+h3 { font-size: 1rem; font-weight: 500; }
+.mono { font-family: var(--font-mono); }
+.muted { color: var(--muted); }
+section { padding-block: 40px 0; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
+.section-head p { margin: 0; color: var(--muted); max-width: 62ch; }
+
+/* header */
+header.top { padding-block: 40px 8px; display: grid; gap: 16px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+header.top h1 { font-size: clamp(1.9rem, 5vw, 3rem); font-weight: 700; line-height: 1.05; }
+header.top .lead { margin: 0; max-width: 68ch; font-size: 1.05rem; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.fact { font-family: var(--font-mono); font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--sunken); color: var(--muted); }
+.fact b { color: var(--ink); font-weight: 600; }
+
+/* milestones */
+.ms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.ms { text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; cursor: pointer; }
+.ms:hover { border-color: var(--accent); }
+.ms[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ms-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ms-id { font-family: var(--font-mono); font-size: 12px; color: var(--accent); font-weight: 600; }
+.ms-count { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ms h3 { font-size: 1.02rem; }
+.ms p { margin: 0; font-size: 13.5px; color: var(--muted); }
+.bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--sunken); }
+.bar i { display: block; height: 100%; }
+.bar .b-done { background: var(--ok); }
+.bar .b-partial { background: var(--warn); }
+.bar .b-research { background: var(--probe); }
+
+/* principles */
+.pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.pr { background: var(--surface); padding: 14px 16px; display: grid; gap: 4px; align-content: start; }
+.pr-title { font-weight: 600; display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+.pr p { margin: 0; color: var(--muted); font-size: 14px; }
+.tag { font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.tag.rec { color: var(--warn); }
+
+/* phase strip */
+.strip-scroll { overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
+.strip { display: flex; gap: 10px; width: max-content; }
+.col { width: 236px; flex: none; scroll-snap-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; align-content: start; }
+.col-head { display: flex; gap: 10px; align-items: baseline; }
+.col-num { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; color: var(--accent); line-height: 1; }
+.col-title { font-weight: 600; line-height: 1.25; }
+.col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.col li button { all: unset; cursor: pointer; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; width: 100%; padding: 4px 6px; margin-inline: -6px; border-radius: 6px; font-size: 13.5px; }
+.col li button:hover { background: var(--sunken); }
+.col li button:focus-visible { outline: 2px solid var(--accent); }
+.col .eid { font-family: var(--font-mono); font-size: 12px; color: var(--muted); padding-top: 1px; }
+.dots { grid-column: 2; display: flex; gap: 3px; flex-wrap: wrap; }
+.dot { width: 8px; height: 8px; border-radius: 2px; background: var(--line); }
+.dot.m-M1 { background: var(--nacre); }
+.dot.m-M2 { background: var(--accent); }
+.dot.m-M3 { background: var(--muted); }
+.dot.m-later { background: var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12.5px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* filters */
+.filters { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 12px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.f-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.f-row input[type="search"] { flex: 1 1 240px; min-width: 0; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.chip { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.f-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+.f-count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; }
+.linkbtn { all: unset; cursor: pointer; font-size: 13px; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.linkbtn:focus-visible { outline: 2px solid var(--accent); }
+
+/* tasks */
+.phase { padding-top: 32px; display: grid; gap: 14px; }
+.phase-head { display: grid; gap: 4px; }
+.phase-head h2 { display: flex; gap: 12px; align-items: baseline; }
+.phase-head h2 .pn { color: var(--accent); }
+.phase-head p { margin: 0; color: var(--muted); max-width: 70ch; }
+.epic { display: grid; gap: 6px; scroll-margin-top: 150px; }
+.epic-title { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); padding-left: 2px; }
+.epic-title b { color: var(--ink); font-family: var(--font-body); font-size: 14px; font-weight: 600; margin-left: 6px; }
+details.task { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); scroll-margin-top: 150px; }
+details.task[open] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+details.task > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 4.2em 1fr auto; gap: 4px 12px; align-items: baseline; padding: 12px 14px; }
+details.task > summary::-webkit-details-marker { display: none; }
+.tid { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.ttitle { font-weight: 500; min-width: 0; }
+.badges { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.b { font-family: var(--font-mono); font-size: 11px; line-height: 1; padding: 4px 7px; border-radius: 5px; white-space: nowrap; border: 1px solid transparent; }
+.p-P0 { background: var(--nacre); color: var(--surface); }
+.p-P1 { border-color: var(--accent); color: var(--accent); }
+.p-P2 { border-color: var(--line); color: var(--muted); }
+.p-P3 { color: var(--muted); }
+.mb { background: var(--sunken); color: var(--muted); }
+.s-todo { display: none; }
+.s-partial { background: var(--warn-soft); color: var(--warn); }
+.s-research { background: var(--probe-soft); color: var(--probe); }
+.s-done { background: var(--ok-soft); color: var(--ok); }
+.task-body { border-top: 1px solid var(--line); padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px 28px; }
+.task-body h4 { margin: 0 0 6px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.task-body p { margin: 0; max-width: 68ch; }
+.task-body ul, .task-body ol { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 72ch; }
+.main-col { display: grid; gap: 18px; min-width: 0; }
+.done-list li::marker { content: "✓  "; color: var(--ok); }
+.side-col { display: grid; gap: 16px; align-content: start; min-width: 0; font-size: 14px; }
+.repo { display: inline-block; font-family: var(--font-mono); font-size: 12px; background: var(--sunken); border-radius: 5px; padding: 2px 7px; margin: 0 4px 4px 0; }
+.repo.new { background: var(--accent-soft); color: var(--accent); }
+.deps { display: flex; flex-wrap: wrap; gap: 4px; }
+.dep { all: unset; cursor: pointer; font-family: var(--font-mono); font-size: 12px; padding: 2px 7px; border-radius: 5px; border: 1px solid var(--line); }
+.dep:hover { border-color: var(--accent); color: var(--accent); }
+.dep:focus-visible { outline: 2px solid var(--accent); }
+.dep .ds { font-family: var(--font-body); font-size: 11px; color: var(--muted); margin-left: 4px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn { font: inherit; font-size: 13px; color: var(--accent); background: var(--accent-soft); border: 0; border-radius: 7px; padding: 7px 11px; cursor: pointer; }
+.btn:hover { background: color-mix(in srgb, var(--accent) 22%, var(--accent-soft)); }
+.prompt { grid-column: 1 / -1; }
+.prompt summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.prompt pre { margin: 8px 0 0; padding: 12px 14px; background: var(--sunken); border-radius: 8px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; }
+.empty { padding: 32px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); margin-top: 24px; }
+
+/* decisions */
+.dec-list { display: grid; gap: 8px; }
+.dec { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 4px 12px; }
+.dec .did { font-family: var(--font-mono); font-weight: 600; color: var(--nacre); }
+.dec p { margin: 0; color: var(--muted); font-size: 14px; }
+.dec .deps { grid-column: 2; }
+
+/* agents */
+.agent { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.agent .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.agent ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.agent code { font-family: var(--font-mono); font-size: 12.5px; background: var(--sunken); padding: 1px 5px; border-radius: 4px; }
+.sources { columns: 2 320px; column-gap: 28px; padding-left: 1.2em; margin: 0; font-size: 14px; }
+.sources li { break-inside: avoid; margin-bottom: 6px; }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; z-index: 20; }
+
+@media (max-width: 760px) {
+  .task-body { grid-template-columns: minmax(0, 1fr); }
+  details.task > summary { grid-template-columns: 3.6em 1fr; }
+  .badges { grid-column: 2; justify-content: flex-start; }
+  .agent { grid-template-columns: minmax(0, 1fr); }
+  .f-count { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ms, .chip, .btn, .dep { transition: border-color .15s, background-color .15s; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Conchy OS · rolling</div>
+    <h1>Дорожная карта</h1>
+    <p class="lead">Что строим дальше и в каком порядке: от первого ISO в виртуалке до системы, на которой можно жить и играть. Каждый пункт можно открыть, прочитать, зачем он нужен и когда считается готовым, и скопировать задание для ИИ-агента.</p>
+    <div class="facts" id="facts"></div>
+  </header>
+
+  <section id="milestones">
+    <div class="section-head">
+      <h2>Вехи</h2>
+      <p>Щелчок по вехе оставляет в списке только её пункты.</p>
+    </div>
+    <div class="ms-grid" id="ms-grid"></div>
+  </section>
+
+  <section id="principles">
+    <div class="section-head">
+      <h2>Принципы</h2>
+      <p>Решения, которые уже приняты. Любой пункт карты должен им соответствовать.</p>
+    </div>
+    <div class="pr-grid" id="pr-grid"></div>
+  </section>
+
+  <section id="phases">
+    <div class="section-head">
+      <h2>Фазы</h2>
+      <div class="legend" aria-label="Цвет квадратика — веха пункта">
+        <span><i class="dot m-M1"></i>M1</span>
+        <span><i class="dot m-M2"></i>M2</span>
+        <span><i class="dot m-M3"></i>M3</span>
+        <span><i class="dot m-later"></i>потом</span>
+      </div>
+    </div>
+    <div class="strip-scroll" tabindex="0" aria-label="Фазы и эпики, прокручиваются по горизонтали">
+      <div class="strip" id="strip"></div>
+    </div>
+  </section>
+
+  <section id="tasks" style="padding-top:28px">
+    <div class="filters" role="search">
+      <div class="f-row">
+        <input type="search" id="q" placeholder="Поиск: id, слово, репозиторий…" aria-label="Поиск по пунктам">
+        <span class="f-count" id="count"></span>
+      </div>
+      <div class="f-row">
+        <span class="f-label">Веха</span><span class="seg" id="f-ms"></span>
+        <span class="f-label">Приоритет</span><span class="seg" id="f-pr"></span>
+        <span class="f-label">Статус</span><span class="seg" id="f-st"></span>
+        <button class="linkbtn" id="reset" type="button">Сбросить</button>
+        <button class="linkbtn" id="expand" type="button">Раскрыть все</button>
+      </div>
+    </div>
+    <div id="list"></div>
+    <div class="empty" id="empty" hidden>Ничего не нашлось. Попробуйте сбросить фильтры.</div>
+  </section>
+
+  <section id="decisions">
+    <div class="section-head">
+      <h2>Открытые решения</h2>
+      <p>Их нужно принять до начала связанных пунктов. Агент, который дошёл до такого пункта, спрашивает человека.</p>
+    </div>
+    <div class="dec-list" id="dec-list"></div>
+  </section>
+
+  <section id="agents">
+    <div class="section-head">
+      <h2>Как работать с картой</h2>
+    </div>
+    <div class="agent">
+      <div class="card">
+        <h3>Людям</h3>
+        <ol>
+          <li>Выберите пункт текущей вехи (сейчас M1), у которого сделаны все зависимости.</li>
+          <li>Откройте его и нажмите «Скопировать задание». Это готовый текст для агента: зачем, что сделать, когда готово и правила проекта.</li>
+          <li>Отдайте задание агенту, например Sonnet 5.5 в Claude Code, в папке нужного репозитория.</li>
+          <li>Проверьте результат по списку «Готово, если» и влейте в main.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>ИИ-агентам</h3>
+        <ol>
+          <li>Все данные карты лежат в исходном коде этого файла, в блоке <code>&lt;script id="roadmap-data" type="application/json"&gt;</code>. После пункта 0.2.3 те же данные будут в <code>conchy-os/roadmap.json</code>.</li>
+          <li>Пункт ищите по полю <code>id</code> («1.1.2»). Поля: <code>why</code>, <code>steps</code>, <code>done_when</code>, <code>depends</code>, <code>repos</code>, <code>status</code>.</li>
+          <li>Если зависимость не сделана или связанное решение из <code>decisions</code> не принято — остановитесь и спросите человека.</li>
+          <li><code>repos</code> со словом «новый» означает, что репозитория ещё нет. Название и место — по решению D9.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="sources">
+    <div class="section-head"><h2>Источники</h2></div>
+    <ol class="sources" id="sources-list"></ol>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script id="roadmap-data" type="application/json">
+{
+ "updated": "2026-11-25",
+ "milestones": [
+  {
+   "id": "M1",
+   "title": "ISO в виртуалке",
+   "goal": "Live-ISO на Void грузится в QEMU, есть вход, шелл, polkit, блокировка, порталы и диагностика. Можно раздавать друзьям для тестов."
+  },
+  {
+   "id": "M2",
+   "title": "Ежедневная система",
+   "goal": "Conchy можно поставить себе на железо и жить: установщик, снапшоты по умолчанию, центр обновлений, сон и гибернация, доставка изменений без переустановки."
+  },
+  {
+   "id": "M3",
+   "title": "Для всех",
+   "goal": "Игры из коробки, .exe двойным кликом, ноутбуки, ИИ-skill, вторая цель на Arch, запись экрана, размытие."
+  },
+  {
+   "id": "later",
+   "title": "Потом",
+   "goal": "Полезно, но не срочно: графический установщик, TPM2 и Secure Boot, ночной режим, OCR, эмуляторы."
+  }
+ ],
+ "principles": [
+  {
+   "title": "Rolling release, без версий",
+   "text": "Нет релизов и номеров версий. Пакеты помечаются датой сборки (20261125.1). ISO называется по дате: conchy-2026.11.25-x86_64.iso.",
+   "state": "решено"
+  },
+  {
+   "title": "Свежая установка равна обновлённой",
+   "text": "Изменение, влитое в main, доходит до всех через обычное обновление. Новый пользователь и старый получают одинаковый результат, переустановка не нужна.",
+   "state": "решено"
+  },
+  {
+   "title": "Void в первую очередь, Arch во вторую",
+   "text": "Основа — Void (runit, xbps, glibc). Поддержка Arch-систем — отдельная цель проекта, но не главная.",
+   "state": "решено"
+  },
+  {
+   "title": "Одна ветка: main",
+   "text": "На GitHub в каждом репозитории живёт только main. Короткие ветки под PR удаляются сразу после слияния.",
+   "state": "решено"
+  },
+  {
+   "title": "Одна утилита — одна задача",
+   "text": "Скриншоты, запись экрана и OCR — разные программы, которые соединяются через пайпы и файлы.",
+   "state": "решено"
+  },
+  {
+   "title": "Свой код только на Rust",
+   "text": "Без GTK и Qt в нашем коде. Внешние программы как зависимости допустимы (ffmpeg, tesseract), если это осознанное решение.",
+   "state": "решено"
+  },
+  {
+   "title": "Снапшоты по умолчанию",
+   "text": "Btrfs и снапшоты включены с первой загрузки, для них есть удобный интерфейс в шелле.",
+   "state": "решено"
+  },
+  {
+   "title": "ИИ — это skill, а не своя оболочка",
+   "text": "Знания о системе упакованы как Agent Skill и база знаний. Ими можно пользоваться из любого агента: Claude Code, Codex, Gemini CLI и других.",
+   "state": "решено"
+  },
+  {
+   "title": "Только glibc",
+   "text": "Без musl-сборок: Steam, NVIDIA и Proton требуют glibc.",
+   "state": "рекомендация"
+  }
+ ],
+ "decisions": [
+  {
+   "id": "D1",
+   "title": "Где хостить репозиторий пакетов",
+   "options": "GitHub Pages или Releases (бесплатно, лимиты на размер) / свой сервер или S3 (контроль, деньги)",
+   "affects": [
+    "1.2.4",
+    "3.1.1"
+   ]
+  },
+  {
+   "id": "D2",
+   "title": "Нужен ли канал testing",
+   "options": "Один канал (main → сразу всем после автотестов) / testing для разработчиков и current для остальных, как testing у Arch. Это не версии, а очередь.",
+   "affects": [
+    "1.1.1",
+    "1.2.4"
+   ]
+  },
+  {
+   "id": "D3",
+   "title": "Чем кодировать видео в conchy-rec",
+   "options": "ffmpeg или GStreamer как внешняя программа (VA-API, быстро) / чистый Rust (медленно, без аппаратного кодирования)",
+   "affects": [
+    "5.2.1"
+   ]
+  },
+  {
+   "id": "D4",
+   "title": "Движок OCR",
+   "options": "ocrs (Rust, модели rten) / tesseract (C++, больше языков)",
+   "affects": [
+    "5.3.1"
+   ]
+  },
+  {
+   "id": "D5",
+   "title": "Префиксы Wine",
+   "options": "Общий префикс на пользователя (просто) / отдельный на каждую программу (изоляция, больше места)",
+   "affects": [
+    "6.2.1"
+   ]
+  },
+  {
+   "id": "D6",
+   "title": "Где живёт менеджер простоя",
+   "options": "Отдельный бинарь conchy-idle под надзором conchy-session (рекомендация) / внутри conchy-session",
+   "affects": [
+    "2.3.1"
+   ]
+  },
+  {
+   "id": "D7",
+   "title": "В каком композиторе работает экран входа",
+   "options": "conchy-wm в режиме greeter (один стек, рекомендация) / cage (проще, но чужой код)",
+   "affects": [
+    "2.1.2"
+   ]
+  },
+  {
+   "id": "D8",
+   "title": "Как раздавать пакеты для Arch",
+   "options": "Свой pacman-репозиторий / пакеты -git в AUR / оба",
+   "affects": [
+    "1.3.1"
+   ]
+  },
+  {
+   "id": "D9",
+   "title": "Новые утилиты: отдельные репозитории или один conchy-tools",
+   "options": "Крупные (greet, install, pkg, system) — отдельно; мелкие CLI (doctor, dev, winrun, ocr) — вместе или отдельно",
+   "affects": [
+    "2.5.2",
+    "1.4.1",
+    "6.2.1"
+   ]
+  }
+ ],
+ "phases": [
+  {
+   "id": "0",
+   "title": "Порядок в проекте",
+   "goal": "Одна правда в main, документация совпадает с кодом, агентам понятно, как работать с репозиториями.",
+   "epics": [
+    {
+     "id": "0.1",
+     "title": "Одна ветка main",
+     "tasks": [
+      {
+       "id": "0.1.1",
+       "title": "Влить портальные ветки в main и удалить лишние",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-shell",
+        "conchy-wm",
+        "conchy-files",
+        "conchy-shot",
+        "conchy-config"
+       ],
+       "depends": [],
+       "why": "Работа над порталами лежит в ветках и не попала в main. Живой шелл собран из feat/portal-host, а не из main.",
+       "steps": [
+        "Закоммитить ;equ и ;mic в conchy-shell (пользователь делает сам).",
+        "Ветки впереди main и не отстают от него, поэтому подходит fast-forward: conchy-shell feat/portal-host (+14), conchy-wm feat/portal-conchy (+4), conchy-files feat/portal-picker (+3), conchy-shot feat/portal-output (+1), conchy-config feat/appearance-schema (+1).",
+        "Слить их в main и запушить. После этого удалить ветки локально и на GitHub.",
+        "Удалить уже слитые ветки conchy-shell: feat/calendar и fix/island-date-and-dock-toggle (0 коммитов впереди main).",
+        "Включить в настройках репозиториев GitHub «Automatically delete head branches»."
+       ],
+       "done_when": [
+        "В каждом репозитории организации `gh api repos/conchy-os/<repo>/branches` возвращает только main.",
+        "Локальные копии стоят на main, `git status` чистый."
+       ]
+      },
+      {
+       "id": "0.1.2",
+       "title": "Убрать копии кода и решить судьбу сабмодулей",
+       "priority": "P1",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-os"
+       ],
+       "depends": [
+        "0.1.1"
+       ],
+       "why": "conchy-shell-calendar и conchy-shell-island-date — настоящие копии шелла, они путают людей и агентов. Внутри conchy-os компоненты подключены git-сабмодулями (compositor, smithay, session, config, shell, shot, vpnx, files, portal, lock), и их указатели обновляются вручную.",
+       "steps": [
+        "Сравнить conchy-shell-calendar и conchy-shell-island-date с main conchy-shell (diff -r без target/), перенести недостающее, если найдётся, и удалить обе папки.",
+        "Решить, нужны ли сабмодули при rolling-релизе. Вариант А: оставить, но обновлять указатели автоматически в CI после каждого слияния в main компонента. Вариант Б: убрать, а пакеты собирать из main каждого репозитория (conchy-packages), тогда conchy-os — только сборка дистрибутива, установщик, профили устройств и документация, как в его описании на GitHub.",
+        "Сабмодулей нет для conchy-packages и будущих репозиториев (greet, system, pkg…). При варианте А добавлять каждый новый, при варианте Б удалить все.",
+        "Обновить структуру в README conchy-os."
+       ],
+       "done_when": [
+        "Код каждого компонента живёт ровно в одном репозитории, локальных копий нет.",
+        "Сабмодули либо обновляются сами, либо их нет. README conchy-os описывает фактическую структуру."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "0.2",
+     "title": "Документация и агенты",
+     "tasks": [
+      {
+       "id": "0.2.1",
+       "title": "Исправить расхождения документации и кода",
+       "priority": "P1",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-session",
+        "conchy-os",
+        "conchy-config"
+       ],
+       "depends": [],
+       "why": "README обещает то, чего нет, и описывает старые форматы. Агенты верят README.",
+       "steps": [
+        "conchy-session: README описывает session.toml, а код читает session.kdl (toml оставлен как legacy). Переписать раздел «Конфигурация».",
+        "conchy-os: Snapper, LUKS+TPM2, Secure Boot, Limine и ИИ-ассистент пометить как «в планах» со ссылкой на пункты этой карты.",
+        "ARCHITECTURE.md: XDG_CURRENT_DESKTOP=conchy:niri не совпадает с кодом (conchy). Папку packages/ заменить ссылкой на репозиторий conchy-packages.",
+        "Убрать упоминания версий и релизов: у нас rolling."
+       ],
+       "done_when": [
+        "Каждое утверждение в README проверяется по коду или помечено как план."
+       ]
+      },
+      {
+       "id": "0.2.2",
+       "title": "AGENTS.md в каждом репозитории",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "все репозитории"
+       ],
+       "depends": [],
+       "why": "Пункты карты будут выполнять ИИ-агенты. Им нужны одинаковые правила: как собирать, как тестировать, чего нельзя трогать.",
+       "steps": [
+        "Общая часть: принципы проекта (со ссылкой на эту карту), работа только через main, стиль комментариев (в conchy-shell — английский, в conchy-files — русский), clippy без новых предупреждений.",
+        "Правила безопасности: не трогать живую сессию; XDG_CONFIG_HOME подменять только в песочнице, помня о ловушке dconf/gsettings; не использовать pkill -f с шаблоном из своей же команды; не загружать непроверенные .so.",
+        "Своя часть каждого репозитория: команды сборки и тестов, примеры и пробники (equalizer_probe, mic_probe, e2e-скрипты портала), что нельзя запускать без спроса.",
+        "CLAUDE.md может быть ссылкой на AGENTS.md, чтобы не дублировать текст."
+       ],
+       "done_when": [
+        "Агент с одной фразой «возьми пункт X» находит, как собрать и проверить нужный репозиторий, не задавая вопросов."
+       ]
+      },
+      {
+       "id": "0.2.3",
+       "title": "Дорожная карта в репозитории",
+       "priority": "P1",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-os"
+       ],
+       "depends": [
+        "0.2.2"
+       ],
+       "why": "Статусы должны обновляться вместе с кодом, а не только на этой странице.",
+       "steps": [
+        "Положить conchy-os/roadmap.json (те же данные, что встроены в эту страницу) и короткий ROADMAP.md с правилами.",
+        "Правило для агента: закончил пункт — поменяй его status в roadmap.json в том же PR.",
+        "Страницу пересобирать из roadmap.json."
+       ],
+       "done_when": [
+        "Статус пункта меняется одним PR вместе с реализацией."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "0.3",
+     "title": "Проверки в CI",
+     "tasks": [
+      {
+       "id": "0.3.1",
+       "title": "GitHub Actions: fmt, clippy, тесты",
+       "priority": "P1",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "все Rust-репозитории"
+       ],
+       "depends": [
+        "0.1.1"
+       ],
+       "why": "Rolling-релиз без автопроверок ломается у всех сразу.",
+       "steps": [
+        "Workflow на push и PR в main: cargo fmt --check, cargo clippy --all-targets, cargo test.",
+        "Собирать в контейнере Void glibc, чтобы ловить зависимости, которых нет в Void.",
+        "Кешировать target и реестр cargo."
+       ],
+       "done_when": [
+        "Красный CI блокирует слияние в main."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1",
+   "title": "Модель rolling-релиза",
+   "goal": "Изменение в main доходит до всех установленных систем через обычное обновление, а свежая установка совпадает с обновлённой.",
+   "epics": [
+    {
+     "id": "1.1",
+     "title": "Как изменения доходят до всех",
+     "tasks": [
+      {
+       "id": "1.1.1",
+       "title": "Документ «Модель доставки»",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-os"
+       ],
+       "depends": [],
+       "why": "Гибкость и идемпотентность держатся на четырёх слоях. Их нужно один раз описать, иначе каждый компонент решит по-своему.",
+       "steps": [
+        "Слой 1 — пакеты: бинарники приходят из rolling-репозитория, версия = дата сборки.",
+        "Слой 2 — заводские настройки: /usr/share/conchy/defaults/*.kdl из пакетов. Пользовательский ~/.config/conchy/*.kdl хранит только отличия.",
+        "Слой 3 — системное состояние: службы runit, группы, sysctl, udev, параметры ядра, snapper, greetd. Описывается декларативно и применяется conchy-system (1.1.3).",
+        "Слой 4 — миграции: одноразовые шаги с журналом применённых (1.1.4).",
+        "Путь изменения: PR в main → CI → пакет в репозитории → `conchy-update` у всех.",
+        "Записать решения D1 и D2."
+       ],
+       "done_when": [
+        "conchy-os/docs/DELIVERY.md влит в main, все участники с ним согласны.",
+        "Для любого вида изменения (бинарь, настройка по умолчанию, служба, разовая правка) в документе сказано, по какому слою оно идёт."
+       ]
+      },
+      {
+       "id": "1.1.2",
+       "title": "Слой заводских настроек во всех программах",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-config",
+        "conchy-shell",
+        "conchy-wm",
+        "conchy-session",
+        "conchy-files",
+        "conchy-lock",
+        "conchy-shot"
+       ],
+       "depends": [
+        "1.1.1"
+       ],
+       "why": "Пока пользовательский файл содержит всё, изменить умолчание для уже установленных систем невозможно.",
+       "steps": [
+        "В conchy-config: функция слияния «заводской файл + пользовательский поверх» на уровне узлов KDL, с сохранением комментариев пользователя.",
+        "Каждая программа читает /usr/share/conchy/defaults/<name>.kdl, затем ~/.config/conchy/<name>.kdl.",
+        "Интерфейс настроек пишет только изменённые ключи. «Сбросить» удаляет ключ из пользовательского файла.",
+        "Перенести текущие дефолты из кода и из ~/dotfiles в заводские файлы пакетов."
+       ],
+       "done_when": [
+        "Удаление ~/.config/conchy даёт систему как после свежей установки.",
+        "Если поменять умолчание в пакете, пользователь без своего значения получает новое после обновления, а пользователь со своим значением сохраняет своё."
+       ]
+      },
+      {
+       "id": "1.1.3",
+       "title": "conchy-system: применение системного состояния",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-system"
+       ],
+       "depends": [
+        "1.1.1"
+       ],
+       "why": "Службы, группы, правила udev и параметры ядра должны сходиться к описанию на любой машине. Иначе обновлённая система расходится со свежей.",
+       "steps": [
+        "Описание желаемого состояния: /usr/share/conchy/system/*.kdl из пакетов и /etc/conchy/system.d/*.kdl для локальных правок.",
+        "Модули: службы (runit: ссылки /etc/sv/X → /var/service; позже systemd для Arch), группы пользователя, sysctl, udev, параметры ядра в конфиге Limine, snapper, greetd, binfmt, репозитории xbps.",
+        "`conchy-system apply` идемпотентен: повторный запуск ничего не меняет. `--dry-run` показывает разницу.",
+        "Запускается из хука пакета conchy-base после установки и обновления.",
+        "Интерфейс init-системы — трейт, чтобы потом добавить systemd для Arch (1.3)."
+       ],
+       "done_when": [
+        "Два подряд запуска `apply` — второй сообщает «изменений нет».",
+        "`--dry-run` на чистой и на обновлённой системе показывает одно и то же."
+       ]
+      },
+      {
+       "id": "1.1.4",
+       "title": "Миграции с журналом",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-system",
+        "conchy-session"
+       ],
+       "depends": [
+        "1.1.3"
+       ],
+       "why": "Иногда нужно разово что-то переделать у всех: переименовать ключ, перенести файл, сменить подтом. Это не декларативное состояние.",
+       "steps": [
+        "Системные миграции: /usr/share/conchy/migrations/system/<дата>-<имя>; журнал применённых в /var/lib/conchy/migrations.",
+        "Пользовательские: /usr/share/conchy/migrations/user/…; применяет conchy-session при входе, журнал в ~/.local/state/conchy/migrations.",
+        "Правила: миграция идемпотентна, не удаляет данные пользователя, перед системной миграцией делается снапшот (4.1)."
+       ],
+       "done_when": [
+        "Миграция, добавленная в пакет, выполняется ровно один раз на каждой машине и у каждого пользователя."
+       ]
+      },
+      {
+       "id": "1.1.5",
+       "title": "Тест сходимости: свежая установка равна обновлённой",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "conchy-os"
+       ],
+       "depends": [
+        "1.1.3",
+        "3.4.1",
+        "3.5.1"
+       ],
+       "why": "Это прямая проверка требования «новый пользователь получает то же, что и старые».",
+       "steps": [
+        "В CI: машина A ставится с сегодняшнего ISO, машина B — со старого ISO и обновляется через conchy-update.",
+        "Сравнить: список пакетов, `conchy-system apply --dry-run`, хеши /etc и /usr/share/conchy, состояние ~/.config/conchy тестового пользователя.",
+        "Машинно-зависимое (hostname, ключи, UUID) исключить по списку."
+       ],
+       "done_when": [
+        "Каждую ночь CI сообщает «совпадает» или показывает конкретные расхождения."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "1.2",
+     "title": "Пакеты для Void",
+     "tasks": [
+      {
+       "id": "1.2.1",
+       "title": "Шаблоны xbps-src для всех компонентов",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-packages"
+       ],
+       "depends": [
+        "0.1.1"
+       ],
+       "why": "Репозиторий conchy-packages пуст. Без пакетов нет ни ISO, ни обновлений.",
+       "steps": [
+        "Шаблоны: conchy-wm, conchy-shell, conchy-session, conchy-config, conchy-portal (перенести черновик из conchy-portal/packaging/void), conchy-files, conchy-shot, conchy-lock (с pam.d), conchy-vpnx (mihomo, хуки tun-helper).",
+        "Проверить, как build_style=cargo в xbps-src обрабатывает git-зависимости (GPUI, форк smithay). Если нужно, использовать cargo vendor в distfiles.",
+        "Зависимости времени выполнения: vulkan-loader, mesa, pipewire, wireplumber, xdg-desktop-portal, polkit, elogind, seatd, dbus.",
+        "Файл сессии /usr/share/wayland-sessions/conchy.desktop (Exec=conchy-session).",
+        "Собрать всё локально: ./xbps-src pkg <имя>."
+       ],
+       "done_when": [
+        "Каждый компонент собирается xbps-src в чистом masterdir.",
+        "`xbps-install` из локального репозитория ставит рабочий набор на чистый Void."
+       ]
+      },
+      {
+       "id": "1.2.2",
+       "title": "Схема версий для rolling",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-packages"
+       ],
+       "depends": [
+        "1.1.1"
+       ],
+       "why": "xbps требует поле version, но номеров релизов у нас нет.",
+       "steps": [
+        "version=YYYYMMDD; второй выпуск за день — YYYYMMDD.1. Пересборка без изменений кода — revision.",
+        "Короткий хеш коммита кладётся в описание пакета и в файл /usr/share/conchy/build-info.",
+        "Хеш показывают conchy-doctor и раздел «О системе» в настройках."
+       ],
+       "done_when": [
+        "По любому установленному пакету видно, из какого коммита он собран."
+       ]
+      },
+      {
+       "id": "1.2.3",
+       "title": "Метапакеты",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-packages"
+       ],
+       "depends": [
+        "1.2.1"
+       ],
+       "why": "Установщику и ISO нужны понятные наборы, а не список из 60 пакетов.",
+       "steps": [
+        "conchy-base: session, wm, shell, portal, config, lock, greet, system, заводские настройки.",
+        "conchy-desktop: conchy-base + files, shot, шрифты, иконки, pipewire, NetworkManager, bluez, xdg-user-dirs, flatpak.",
+        "conchy-gaming (6.1.1), conchy-laptop (7.x), conchy-dev (1.4.1)."
+       ],
+       "done_when": [
+        "`xbps-install conchy-desktop` на чистом Void даёт рабочую сессию после conchy-system apply."
+       ]
+      },
+      {
+       "id": "1.2.4",
+       "title": "Репозиторий пакетов и сборка в CI",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-packages",
+        ".github"
+       ],
+       "depends": [
+        "1.2.1",
+        "1.2.2"
+       ],
+       "why": "Rolling работает, только если пакеты собираются автоматически после каждого слияния в main.",
+       "steps": [
+        "Push в main любого компонента → workflow в conchy-packages пересобирает затронутые пакеты в контейнере Void.",
+        "Подписать репозиторий: xbps-rindex --sign с ключом в секретах организации.",
+        "Опубликовать по решению D1. Пользователям — /etc/xbps.d/10-conchy.conf и импорт ключа при установке.",
+        "Перед публикацией — смоук-тест (3.4.1), когда он появится."
+       ],
+       "done_when": [
+        "Через 30 минут после слияния в main `xbps-install -Su` на тестовой машине приносит новый пакет с подписью."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "1.3",
+     "title": "Arch как вторая цель",
+     "tasks": [
+      {
+       "id": "1.3.1",
+       "title": "PKGBUILD и pacman-репозиторий",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "conchy-packages"
+       ],
+       "depends": [
+        "1.2.1",
+        "1.1.3"
+       ],
+       "why": "Многим нужен Arch-based дистрибутив. Те же компоненты должны ставиться поверх Arch и CachyOS.",
+       "steps": [
+        "conchy-packages/arch/<пакет>/PKGBUILD для каждого компонента, те же метапакеты.",
+        "conchy-session работает и при systemd. Проверить, что он не конфликтует с systemd --user.",
+        "conchy-system: модуль служб для systemd; снапшоты при обновлении через snap-pac.",
+        "Публикация по решению D8."
+       ],
+       "done_when": [
+        "На чистом Arch в VM `pacman -S conchy-desktop` и вход в сессию дают то же, что на Void."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "1.4",
+     "title": "Режим разработчика",
+     "tasks": [
+      {
+       "id": "1.4.1",
+       "title": "conchy-dev: собрать своё, поставить, откатить",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-dev"
+       ],
+       "depends": [
+        "1.2.1",
+        "4.1.1"
+       ],
+       "why": "Гибкость: живёшь в Conchy, меняешь компонент под себя, проверяешь у себя и отправляешь всем.",
+       "steps": [
+        "`conchy-dev checkout <компонент>` клонирует репозиторий в ~/src/conchy/.",
+        "`conchy-dev build <компонент>` собирает пакет через xbps-src в локальный репозиторий с приоритетом выше официального и ставит его (перед этим снапшот).",
+        "`conchy-dev status` показывает, какие компоненты сейчас из локальной сборки. Это видно и в conchy-doctor.",
+        "`conchy-dev reset <компонент|all>` возвращает официальные пакеты.",
+        "Отправка изменений — обычный PR в main."
+       ],
+       "done_when": [
+        "Правка шелла → build → перезапуск сессии → изменения видны; reset возвращает официальную версию."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2",
+   "title": "Сессия и системные службы",
+   "goal": "Всё, без чего сессия на Void неполная: вход, polkit, простой и сон, логи, диагностика, порталы.",
+   "epics": [
+    {
+     "id": "2.1",
+     "title": "Экран входа",
+     "tasks": [
+      {
+       "id": "2.1.1",
+       "title": "Общий крейт экрана блокировки",
+       "priority": "P1",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-lock"
+       ],
+       "depends": [],
+       "why": "У conchy-lock уже есть рендер на tiny-skia, тема, аватар и поле пароля. Экран входа должен выглядеть так же и не дублировать код.",
+       "steps": [
+        "Вынести сцену, поле ввода, тему и раскладку в библиотеку внутри репозитория conchy-lock.",
+        "conchy-lock и conchy-greet используют её; --png превью работает для обоих."
+       ],
+       "done_when": [
+        "conchy-lock работает как раньше, его код стал тоньше."
+       ]
+      },
+      {
+       "id": "2.1.2",
+       "title": "conchy-greet для greetd",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-greet",
+        "conchy-wm"
+       ],
+       "depends": [
+        "2.1.1"
+       ],
+       "why": "Без экрана входа нет нормальной установки. greetd есть в Void и не требует systemd.",
+       "steps": [
+        "Протокол greetd: JSON через сокет $GREETD_SOCK (create_session → post_auth_message_response → start_session).",
+        "Композитор для экрана входа — по решению D7, рекомендация: conchy-wm с минимальным конфигом.",
+        "Список пользователей, выбор сессии из /usr/share/wayland-sessions, запоминание последнего выбора, раскладка клавиатуры, кнопки выключения и перезагрузки через elogind.",
+        "Live-ISO: автологин через initial_session в greetd."
+       ],
+       "done_when": [
+        "В VM: загрузка → conchy-greet → пароль → conchy-session. Неверный пароль показывает ошибку, Caps Lock подсвечен."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "2.2",
+     "title": "Polkit",
+     "tasks": [
+      {
+       "id": "2.2.1",
+       "title": "Polkit-агент в conchy-shell",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-shell",
+        "conchy-session"
+       ],
+       "depends": [],
+       "why": "Без агента не работают pkexec, включение TUN в vpnx, будущие обновления и снапшоты. Чужой агент тянет GTK или Qt.",
+       "steps": [
+        "Зарегистрироваться через org.freedesktop.PolicyKit1.Authority.RegisterAuthenticationAgent для subject unix-session (XDG_SESSION_ID от elogind).",
+        "Реализовать BeginAuthentication и CancelAuthentication. Пароль проверяет setuid-помощник polkit-agent-helper-1 (общение по stdin и stdout).",
+        "Модальное окно на layer-shell (как Access в портале): что за действие, кто просит, выбор администратора, повтор при ошибке.",
+        "Убрать внешний polkit-агент из конфигурации сессии."
+       ],
+       "done_when": [
+        "`pkexec true` спрашивает пароль в окне шелла.",
+        "`conchy-vpnx tun enable` проходит; отмена и неверный пароль обрабатываются."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "2.3",
+     "title": "Простой, блокировка, сон",
+     "tasks": [
+      {
+       "id": "2.3.1",
+       "title": "Менеджер простоя",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-idle",
+        "conchy-session"
+       ],
+       "depends": [],
+       "why": "В conchy-wm есть ext-idle-notify и idle-inhibit, но ни один компонент не запускает блокировку и сон.",
+       "steps": [
+        "Где живёт — по решению D6, рекомендация: отдельный бинарь под надзором conchy-session.",
+        "Конфиг в session.kdl: idle { lock 300; screen-off 330; suspend 900; suspend-on-battery-only true }.",
+        "Слушать ext-idle-notify-v1. Подавление: idle-inhibit в WM и D-Bus org.freedesktop.ScreenSaver.Inhibit, через который работает портал Inhibit. Этот интерфейс реализовать здесь.",
+        "Выключение экрана через DPMS в conchy-wm."
+       ],
+       "done_when": [
+        "Без активности: блокировка → гаснет экран → сон.",
+        "Видео в Firefox и mpv не даёт сработать ни одному из шагов."
+       ]
+      },
+      {
+       "id": "2.3.2",
+       "title": "Блокировка перед сном и при закрытии крышки",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-idle",
+        "conchy-lock"
+       ],
+       "depends": [
+        "2.3.1"
+       ],
+       "why": "Ноутбук не должен проснуться с открытой сессией.",
+       "steps": [
+        "Взять delay-блокировку «sleep» у elogind (org.freedesktop.login1.Manager.Inhibit).",
+        "На PrepareForSleep(true) запустить conchy-lock, дождаться события locked из ext-session-lock и только потом отпустить блокировку.",
+        "Крышка: HandleLidSwitch в /etc/elogind/logind.conf через conchy-system."
+       ],
+       "done_when": [
+        "После сна по кнопке, по крышке и по таймеру сессия всегда заблокирована и ни на миг не видна."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "2.4",
+     "title": "Аппаратный сон",
+     "tasks": [
+      {
+       "id": "2.4.1",
+       "title": "Диагностика сна: conchy-doctor sleep",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-doctor"
+       ],
+       "depends": [
+        "2.5.2"
+       ],
+       "why": "Linux-окружения часто «засыпают», но железо не доходит до S3 или s0ix и батарея тает. Сначала нужно видеть, что происходит на самом деле.",
+       "steps": [
+        "Прочитать /sys/power/mem_sleep (s2idle, shallow, deep), /sys/power/state, /sys/power/disk; найти в dmesg поддерживаемые S-состояния ACPI.",
+        "Источники пробуждения: /proc/acpi/wakeup и power/wakeup устройств.",
+        "Проверить, был ли реальный глубокий сон: Intel — /sys/kernel/debug/pmc_core/slp_s0_residency_usec, AMD — /sys/kernel/debug/amd_pmc/s0ix_stats; статистика /sys/power/suspend_stats.",
+        "NVIDIA: NVreg_PreserveVideoMemoryAllocations и скрипты сна.",
+        "Итог по-человечески: что работает, что нет и что предлагается сделать."
+       ],
+       "done_when": [
+        "На трёх разных ноутбуках отчёт правильно говорит, доходит ли машина до глубокого сна."
+       ]
+      },
+      {
+       "id": "2.4.2",
+       "title": "Мастер настройки сна",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-doctor",
+        "новый: conchy-system"
+       ],
+       "depends": [
+        "2.4.1",
+        "1.1.3"
+       ],
+       "why": "Дальше это нужно чинить в один клик, а не по статьям в вики.",
+       "steps": [
+        "Тест deep против s2idle: несколько циклов с замером residency. Если deep работает — mem_sleep_default=deep в параметрах ядра через conchy-system.",
+        "Отключить шумные источники пробуждения (USB-хабы, XHC) правилом udev, которое переживает перезагрузку.",
+        "NVIDIA: скрипты в /lib/elogind/system-sleep/ и параметры модуля.",
+        "Результат записать в профиль устройства (2.4.4)."
+       ],
+       "done_when": [
+        "Ноутбук, который раньше сажал 5–10% за ночь во сне, после мастера тратит заметно меньше, и это видно в отчёте 2.4.1."
+       ]
+      },
+      {
+       "id": "2.4.3",
+       "title": "Гибернация на btrfs и сон с переходом в гибернацию",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "research",
+       "repos": [
+        "новый: conchy-install",
+        "новый: conchy-system",
+        "новый: conchy-idle"
+       ],
+       "depends": [
+        "3.5.1"
+       ],
+       "why": "S4 спасает батарею при долгом сне, но на btrfs и LUKS её почти никто не настраивает.",
+       "steps": [
+        "Подтом @swap, swap-файл через `btrfs filesystem mkswapfile` (nocow), размер не меньше RAM.",
+        "resume= и resume_offset из `btrfs inspect-internal map-swapfile -r`; модуль resume в dracut на Void; при LUKS — то же зашифрованное устройство.",
+        "Проверить, умеет ли elogind suspend-then-hibernate. Если нет — сделать в conchy-idle: перед сном rtcwake-будильник на N часов, после пробуждения по нему — гибернация."
+       ],
+       "done_when": [
+        "Гибернация и возврат работают в VM и на ноутбуке с LUKS.",
+        "Ночь во сне заканчивается гибернацией, данные сессии целы."
+       ]
+      },
+      {
+       "id": "2.4.4",
+       "title": "Профили устройств",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "conchy-os",
+        "новый: conchy-system"
+       ],
+       "depends": [
+        "1.1.3"
+       ],
+       "why": "Найденные исправления для конкретной модели должны доставаться всем владельцам этой модели автоматически.",
+       "steps": [
+        "conchy-os/device-profiles/<vendor>/<product>.kdl: параметры ядра, режим сна, quirks звука и тачпада, лимит заряда.",
+        "Выбор профиля по /sys/class/dmi/id; применяет conchy-system.",
+        "Профили присылает сообщество через PR; conchy-doctor умеет выгрузить черновик профиля."
+       ],
+       "done_when": [
+        "MacBook разработчика (тачпад bcm5974) получает свой профиль без ручных правок."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "2.5",
+     "title": "Логи и диагностика",
+     "tasks": [
+      {
+       "id": "2.5.1",
+       "title": "Логи служб сессии",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-session"
+       ],
+       "depends": [],
+       "why": "На Void нет journald. Без логов тестеры из VM не смогут ничего прислать.",
+       "steps": [
+        "conchy-session пишет stdout и stderr каждой службы в ~/.local/state/conchy/logs/<служба>.log с ротацией по размеру; свой журнал — в session.log.",
+        "`conchy-session logs <служба> [-f]`.",
+        "Причины перезапусков и сработавшую защиту от цикла падений — тоже в журнал."
+       ],
+       "done_when": [
+        "После падения шелла видно, почему он упал и сколько раз перезапускался."
+       ]
+      },
+      {
+       "id": "2.5.2",
+       "title": "conchy-doctor",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-doctor"
+       ],
+       "depends": [
+        "2.5.1"
+       ],
+       "why": "Одна команда отвечает, что не так, и собирает всё для багрепорта. Тот же отчёт читает ИИ-skill (8.1).",
+       "steps": [
+        "Проверки: GPU и Vulkan (предупреждение, если рендер программный — llvmpipe или lavapipe), Wayland, порталы (какие бэкенды отвечают, conchy-portals.conf), PipeWire и WirePlumber, окружение D-Bus activation, polkit-агент, сессия elogind и seat, ошибки разбора всех .kdl, компоненты из conchy-dev, коммиты пакетов.",
+        "`--json` для агентов, `--bundle` — архив с логами.",
+        "В архиве вычищать секреты: ссылки подписок vpnx, токены, пароли Wi-Fi."
+       ],
+       "done_when": [
+        "В VM без 3D-ускорения doctor прямо говорит, что рендер программный, и что это значит.",
+        "В --bundle нет ссылки подписки vpnx."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "2.6",
+     "title": "Порталы",
+     "tasks": [
+      {
+       "id": "2.6.1",
+       "title": "Проверить и включить ScreenCast, Notification, Inhibit",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "partial",
+       "repos": [
+        "conchy-portal",
+        "conchy-wm",
+        "conchy-shell"
+       ],
+       "depends": [
+        "0.1.1"
+       ],
+       "why": "Settings, Screenshot, FileChooser, AppChooser и Access готовы. ScreenCast выключен в конфиге, а без него в браузере не работает демонстрация экрана.",
+       "steps": [
+        "Матрица проверки: Firefox и Chromium (демонстрация экрана на тестовой WebRTC-странице, выбор файла), OBS (захват через PipeWire), Vesktop или Discord, Telegram, любое Flatpak-приложение.",
+        "Inhibit проверяется вместе с 2.3.1, Notification — с уведомлениями шелла.",
+        "Включить интерфейсы в conchy-portals.conf, заполнить матрицу в README conchy-portal."
+       ],
+       "done_when": [
+        "Матрица в README заполнена, все строки «работает» или со ссылкой на issue.",
+        "conchy-portals.conf больше не ссылается на gnome и gtk."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "2.7",
+     "title": "Отвязка от Hyprland",
+     "tasks": [
+      {
+       "id": "2.7.1",
+       "title": "conchy-wm — основной бэкенд шелла",
+       "priority": "P1",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-shell"
+       ],
+       "depends": [],
+       "why": "Шелл разрабатывался в Hyprland, у сервисов есть ветка compositor/hyprland.rs. В ISO будет только conchy-wm.",
+       "steps": [
+        "Пройти все функции шелла в сессии conchy-wm: мониторы, ввод, рабочие пространства, список окон, буфер обмена, внешний вид.",
+        "Всё, что работает только через hyprctl, перевести на IPC conchy-wm.",
+        "Бэкенд Hyprland оставить для разработки за cargo feature."
+       ],
+       "done_when": [
+        "Сборка без feature hyprland проходит, и все разделы настроек работают в conchy-wm."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3",
+   "title": "ISO и виртуальные машины",
+   "goal": "Собрать ISO одной командой, загрузить его в QEMU с ускорением и без, проверить чистого пользователя, автоматизировать смоук-тест.",
+   "epics": [
+    {
+     "id": "3.1",
+     "title": "Сборка ISO",
+     "tasks": [
+      {
+       "id": "3.1.1",
+       "title": "Скрипт build-iso на void-mklive",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-os"
+       ],
+       "depends": [
+        "1.2.3",
+        "1.2.4",
+        "2.1.2"
+       ],
+       "why": "Первый ISO для тестов в VM и для друзей.",
+       "steps": [
+        "conchy-os/scripts/build-iso.sh поверх mklive.sh из void-mklive: наш репозиторий через -r, пакеты conchy-desktop и установщик.",
+        "Live-пользователь conchy с автологином через greetd; ярлык «Установить Conchy» в лаунчере.",
+        "Имя: conchy-YYYY.MM.DD-x86_64.iso, рядом sha256.",
+        "Сборка в CI по расписанию (раз в сутки), артефакт по решению D1."
+       ],
+       "done_when": [
+        "`sudo ./scripts/build-iso.sh` на Void выдаёт ISO, который загружается в QEMU до рабочего стола."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "3.2",
+     "title": "Чистый пользователь",
+     "tasks": [
+      {
+       "id": "3.2.1",
+       "title": "/etc/skel и первый вход без dotfiles",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-packages",
+        "conchy-session",
+        "conchy-shell"
+       ],
+       "depends": [
+        "1.1.2"
+       ],
+       "why": "Сейчас многое работает потому, что конфиги — ссылки в ~/dotfiles разработчика.",
+       "steps": [
+        "При слое заводских настроек skel почти пустой. Первый вход создаёт XDG-папки (xdg-user-dirs-update) и обои по умолчанию.",
+        "Чужие программы: gtk-3.0 и gtk-4.0 settings.ini, значения по умолчанию dconf в /etc/dconf/db, тема курсора и иконок, fontconfig.",
+        "Список того, что сейчас берётся из ~/dotfiles, и замена для каждого пункта."
+       ],
+       "done_when": [
+        "`useradd -m test`, вход: шелл, лаунчер, тема, курсор, звук, сеть работают, ошибок в conchy-doctor нет."
+       ]
+      },
+      {
+       "id": "3.2.2",
+       "title": "Сценарий проверки чистого пользователя",
+       "priority": "P1",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-os"
+       ],
+       "depends": [
+        "3.2.1",
+        "3.3.1"
+       ],
+       "why": "Проверку надо повторять после каждого изменения настроек по умолчанию.",
+       "steps": [
+        "Скрипт в VM: создать пользователя, автологин, через минуту conchy-doctor --json и скриншот.",
+        "Встроить в смоук-тест 3.4.1."
+       ],
+       "done_when": [
+        "Одна команда даёт отчёт и скриншот свежего пользователя."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "3.3",
+     "title": "Виртуальные машины",
+     "tasks": [
+      {
+       "id": "3.3.1",
+       "title": "run-vm.sh: QEMU с ускорением и без",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-os"
+       ],
+       "depends": [],
+       "why": "Все должны запускать ISO одинаково, иначе баги не воспроизводятся.",
+       "steps": [
+        "QEMU + KVM + OVMF (UEFI); отдельно проверить загрузку в BIOS.",
+        "Режимы: --gpu virgl (virtio-vga-gl, -display gtk,gl=on), --gpu venus (Vulkan через virtio-gpu, где поддерживает QEMU и драйвер хоста), --gpu soft (virtio-vga, llvmpipe и lavapipe).",
+        "Диск qcow2 со снимком для быстрого сброса; консоль на serial в файл.",
+        "Инструкция для друзей в README conchy-os."
+       ],
+       "done_when": [
+        "`./scripts/run-vm.sh conchy-*.iso --gpu virgl` и `--gpu soft` доходят до экрана входа."
+       ]
+      },
+      {
+       "id": "3.3.2",
+       "title": "Работа без GPU: lavapipe и llvmpipe",
+       "priority": "P0",
+       "milestone": "M1",
+       "status": "research",
+       "repos": [
+        "conchy-shell",
+        "conchy-wm",
+        "conchy-files"
+       ],
+       "depends": [
+        "3.3.1"
+       ],
+       "why": "GPUI требует Vulkan. Если шелл не стартует на программном рендере, тест в VM бессмыслен, а у части людей будет чёрный экран.",
+       "steps": [
+        "Запустить conchy-wm (EGL на llvmpipe) и программы на GPUI (Vulkan на lavapipe) в --gpu soft.",
+        "Замерить отклик и CPU; если слишком медленно — уменьшить анимации и отключить размытие в программном режиме.",
+        "Если GPUI не стартует — понятное сообщение (уведомление или экран conchy-lock-стиля) вместо пустоты.",
+        "Записать минимальные требования."
+       ],
+       "done_when": [
+        "В --gpu soft сессия пригодна для проверки функций; ограничения описаны."
+       ]
+      },
+      {
+       "id": "3.3.3",
+       "title": "Гостевые удобства",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "conchy-os",
+        "conchy-wm"
+       ],
+       "depends": [
+        "3.3.1"
+       ],
+       "why": "Мелочи, которые делают тестирование в VM приятным.",
+       "steps": [
+        "qemu-guest-agent и spice-vdagent в ISO (под Wayland буфер обмена ограничен — проверить).",
+        "Подгонка разрешения монитора под размер окна QEMU в conchy-wm."
+       ],
+       "done_when": [
+        "Окно QEMU тянется — разрешение в госте меняется."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "3.4",
+     "title": "Автотесты",
+     "tasks": [
+      {
+       "id": "3.4.1",
+       "title": "Смоук-тест ISO в CI",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "conchy-os"
+       ],
+       "depends": [
+        "3.1.1",
+        "2.5.2"
+       ],
+       "why": "Rolling-релиз без автотеста однажды сломает загрузку у всех сразу.",
+       "steps": [
+        "QEMU без окна (virtio-gpu, -display egl-headless или none), загрузка ISO.",
+        "conchy-session пишет на serial маркер «conchy: session ready»; тест ждёт его с таймаутом.",
+        "Скриншот через QMP screendump, conchy-doctor --json через serial, проверка, что нет ошибок.",
+        "Эталонные картинки — через conchy-visual-tests. Логи и скриншоты — артефакты CI."
+       ],
+       "done_when": [
+        "Сломанная сессия делает CI красным раньше, чем пакет попадёт к пользователям."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "3.5",
+     "title": "Установщик",
+     "tasks": [
+      {
+       "id": "3.5.1",
+       "title": "conchy-install: TUI-установщик",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-install"
+       ],
+       "depends": [
+        "1.2.3",
+        "1.1.3"
+       ],
+       "why": "Calamares написан на Qt и нарушает принцип Rust-only. TUI на ratatui проще, чем кажется, и его легко тестировать в CI.",
+       "steps": [
+        "Логика в крейте conchy-install-core (для будущего графического интерфейса), TUI отдельно.",
+        "Шаги: язык и раскладка, диск (в первой версии — весь диск), LUKS2 (по желанию), подтома btrfs @ @home @snapshots @var_log @var_cache @swap, Limine (UEFI), пользователь, часовой пояс.",
+        "Пакеты из кеша ISO (xbps-install -r /mnt), затем conchy-system apply в chroot и инициализация snapper.",
+        "Журнал в /var/log/conchy-install.log; режим без вопросов по файлу ответов — для CI."
+       ],
+       "done_when": [
+        "Установка в VM с UEFI → перезагрузка → экран входа → снапшоты включены.",
+        "Установка по файлу ответов проходит в CI без человека."
+       ]
+      },
+      {
+       "id": "3.5.2",
+       "title": "Графический установщик",
+       "priority": "P3",
+       "milestone": "later",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-install"
+       ],
+       "depends": [
+        "3.5.1"
+       ],
+       "why": "Для людей, которые боятся терминала.",
+       "steps": [
+        "Приложение на GPUI поверх conchy-install-core."
+       ],
+       "done_when": [
+        "Те же сценарии, что у TUI, проходят в графическом режиме."
+       ]
+      },
+      {
+       "id": "3.5.3",
+       "title": "Автоматическая разблокировка через TPM2 и Secure Boot",
+       "priority": "P3",
+       "milestone": "later",
+       "status": "research",
+       "repos": [
+        "новый: conchy-install",
+        "conchy-os"
+       ],
+       "depends": [
+        "3.5.1"
+       ],
+       "why": "Обещано в README, но без systemd-cryptenroll это отдельное исследование.",
+       "steps": [
+        "TPM2 с PIN на Void: clevis (tpm2) + dracut. Проверить, как это работает с LUKS2.",
+        "Secure Boot с Limine: подпись, хеш конфига, enrolment ключей. Изучить и записать вывод."
+       ],
+       "done_when": [
+        "Документ с рабочим рецептом или с объяснением, почему пока нельзя."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "4",
+   "title": "Снапшоты и обновления",
+   "goal": "Любое обновление можно откатить, загрузиться из снимка, а все пакетные менеджеры обновляются из одного места.",
+   "epics": [
+    {
+     "id": "4.1",
+     "title": "Снапшоты по умолчанию",
+     "tasks": [
+      {
+       "id": "4.1.1",
+       "title": "Разметка btrfs и snapper по умолчанию",
+       "priority": "P0",
+       "milestone": "M2",
+       "status": "research",
+       "repos": [
+        "новый: conchy-install",
+        "новый: conchy-system"
+       ],
+       "depends": [
+        "3.5.1"
+       ],
+       "why": "Снапшоты должны быть с первой загрузки, а не «настройте сами».",
+       "steps": [
+        "Проверить пакет snapper в Void и как он работает без systemd: таймеры timeline и cleanup перевести на cron или snooze под runit.",
+        "Конфиг root: timeline (ограниченное число часовых и дневных), очистка по числу снимков; @var_cache, @var_log и @swap не снимаются.",
+        "Снимки /home — по желанию в установщике."
+       ],
+       "done_when": [
+        "Сразу после установки `snapper list` показывает первый снимок, timeline и очистка работают по расписанию."
+       ]
+      },
+      {
+       "id": "4.1.2",
+       "title": "Снимки до и после обновления",
+       "priority": "P0",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-pkg"
+       ],
+       "depends": [
+        "4.1.1",
+        "4.2.3"
+       ],
+       "why": "У xbps нет хуков на транзакцию, как у pacman, поэтому снимки должен делать наш инструмент обновления.",
+       "steps": [
+        "conchy-update делает pre-снимок (описание — список обновляемых пакетов), обновляет, делает post-снимок.",
+        "Описать в доке, что голый xbps-install -Su снимков не делает.",
+        "На Arch — snap-pac."
+       ],
+       "done_when": [
+        "Каждое обновление через conchy-update даёт пару снимков pre и post с понятным описанием."
+       ]
+      },
+      {
+       "id": "4.1.3",
+       "title": "Загрузка из снимка через Limine",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-snap-boot"
+       ],
+       "depends": [
+        "4.1.1",
+        "3.5.1"
+       ],
+       "why": "Если обновление сломало загрузку, откат должен быть доступен прямо из меню загрузчика, как в CachyOS.",
+       "steps": [
+        "Аналог limine-snapper-sync (он на Arch и CachyOS, завязан на systemd) на Rust, без systemd: запуск из хука snapper после создания и удаления снимка.",
+        "Пункты меню для N последних снимков, ядро и initramfs снимка на ESP, rootflags=subvol=@snapshots/N/snapshot.",
+        "Следить за местом на ESP: у limine-snapper-sync это известная проблема — пункты пропадают, когда ESP заполнен.",
+        "Если система загружена из снимка — баннер в шелле «Вы загружены из снимка от … Откатиться на него?»."
+       ],
+       "done_when": [
+        "Сломать систему в VM, выбрать снимок в Limine, загрузиться, откатиться из шелла, перезагрузиться в рабочую систему."
+       ]
+      },
+      {
+       "id": "4.1.4",
+       "title": "Модуль ;snap в шелле",
+       "priority": "P0",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "conchy-shell",
+        "новый: conchy-pkg"
+       ],
+       "depends": [
+        "4.1.1",
+        "2.2.1"
+       ],
+       "why": "Снапшоты, которыми неудобно пользоваться, на практике не используются.",
+       "steps": [
+        "Список: дата, тип (timeline, pre, post, ручной), описание, для пар pre и post — список пакетов.",
+        "Действия: создать вручную, сравнить (snapper status a..b), восстановить отдельный файл, откатить систему (snapper rollback с предложением перезагрузиться), удалить.",
+        "Привилегированные действия — через помощника и polkit-агент (2.2.1).",
+        "Форма справа, без вложенных меню — по правилам лаунчера."
+       ],
+       "done_when": [
+        "Из ;snap можно откатить неудачное обновление, не открывая терминал."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "4.2",
+     "title": "Центр обновлений",
+     "tasks": [
+      {
+       "id": "4.2.1",
+       "title": "Крейт conchy-pkg: модули пакетных менеджеров",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-pkg"
+       ],
+       "depends": [],
+       "why": "Один интерфейс для xbps, pacman, paru, flatpak, xbps-src и прошивок.",
+       "steps": [
+        "Трейт Backend: id, available(), refresh(), updates() → [{name, from, to, size, kind}], upgrade(выбор, прогресс), needs_root.",
+        "Модули: xbps, pacman, paru (AUR), flatpak (пользовательский и системный), xbps-src (локальные сборки conchy-dev), fwupd (прошивки по D-Bus).",
+        "Модули включаются сами, если инструмент установлен."
+       ],
+       "done_when": [
+        "На Void и на CachyOS `conchy-update --check` показывает обновления всех найденных менеджеров."
+       ]
+      },
+      {
+       "id": "4.2.2",
+       "title": "Привилегированный помощник через polkit",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-pkg"
+       ],
+       "depends": [
+        "2.2.1",
+        "4.2.1"
+       ],
+       "why": "Шелл не должен работать от root; права нужны только на конкретные операции.",
+       "steps": [
+        "conchy-pkg-helper запускается через pkexec; действие polkit org.conchy.pkg.upgrade с auth_admin_keep.",
+        "Только операции из белого списка (обновить, поставить, удалить, снимок, откат), прогресс потоком JSON."
+       ],
+       "done_when": [
+        "Обновление из шелла спрашивает пароль один раз; произвольную команду через помощника выполнить нельзя."
+       ]
+      },
+      {
+       "id": "4.2.3",
+       "title": "CLI conchy-update",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-pkg"
+       ],
+       "depends": [
+        "4.2.1",
+        "1.1.4"
+       ],
+       "why": "Одна команда, которая выполняет всю процедуру rolling-обновления правильно.",
+       "steps": [
+        "Порядок: pre-снимок → все модули → post-снимок → миграции (1.1.4) → conchy-system apply → итог.",
+        "Подсказка о перезагрузке, если обновились ядро, mesa, conchy-wm или glibc.",
+        "`--check` для индикатора, `--yes` для автоматизации."
+       ],
+       "done_when": [
+        "Обновление по сети на тестовой VM проходит одной командой и оставляет пару снимков."
+       ]
+      },
+      {
+       "id": "4.2.4",
+       "title": "Модуль ;upd и индикатор в панели",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "conchy-shell"
+       ],
+       "depends": [
+        "4.2.3"
+       ],
+       "why": "Обновления видны и запускаются из шелла.",
+       "steps": [
+        "Значок с числом обновлений; проверка раз в несколько часов, кроме лимитных сетей (NetworkManager Metered).",
+        "Список по модулям, выбор, журнал установки, кнопка «Перезагрузить», уведомление."
+       ],
+       "done_when": [
+        "Человек обновляет систему, ни разу не открыв терминал."
+       ]
+      },
+      {
+       "id": "4.2.5",
+       "title": "Новости rolling-релиза",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "conchy-os",
+        "новый: conchy-pkg"
+       ],
+       "depends": [
+        "4.2.3"
+       ],
+       "why": "Иногда обновление требует ручного шага, как в новостях Arch. Пользователь должен узнать об этом до обновления.",
+       "steps": [
+        "Новости в conchy-os/news/*.md с полем requires_action.",
+        "conchy-update и ;upd показывают непрочитанные; важные блокируют обновление, пока их не прочитают."
+       ],
+       "done_when": [
+        "Новость с requires_action останавливает conchy-update до подтверждения."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "5",
+   "title": "Окружение",
+   "goal": "Фичи, которые делают Conchy удобнее: восстановление сессии, запись экрана, размытие, новый протокол захвата.",
+   "epics": [
+    {
+     "id": "5.1",
+     "title": "Восстановление сессии",
+     "tasks": [
+      {
+       "id": "5.1.1",
+       "title": "Своё сохранение и восстановление раскладки",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "todo",
+       "repos": [
+        "conchy-wm",
+        "conchy-shell",
+        "conchy-session"
+       ],
+       "depends": [],
+       "why": "Для ленточного WM порядок колонок — главное состояние. Сейчас после перезагрузки его надо собирать заново.",
+       "steps": [
+        "При выходе и периодически (на случай падения) conchy-wm сохраняет: рабочие столы по мониторам, порядок и ширину колонок, app_id, заголовок, плавающие окна.",
+        "Команда запуска: .desktop по app_id или /proc/<pid>/cmdline.",
+        "При входе программы запускаются заново, а WM ставит их окна в зарезервированные места по app_id (места ждут окно с таймаутом).",
+        "Настройка: выключено / спрашивать / всегда; список исключений."
+       ],
+       "done_when": [
+        "Перезагрузка с 3 рабочими столами и 8 окнами возвращает ту же раскладку."
+       ]
+      },
+      {
+       "id": "5.1.2",
+       "title": "Протокол xdg-session-management-v1",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "research",
+       "repos": [
+        "conchy-wm",
+        "smithay"
+       ],
+       "depends": [
+        "5.1.1"
+       ],
+       "why": "Программы, которые поддерживают протокол, сами восстанавливают свои окна точно.",
+       "steps": [
+        "Протокол пока в стадии testing; клиентскую поддержку добавил SDL (март 2026), у KWin есть черновой MR.",
+        "Реализовать в conchy-wm, когда протокол появится в крейте wayland-protocols. Совместить с 5.1.1."
+       ],
+       "done_when": [
+        "Программа на SDL восстанавливает окно через протокол."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "5.2",
+     "title": "Запись экрана",
+     "tasks": [
+      {
+       "id": "5.2.1",
+       "title": "conchy-rec: отдельная утилита записи",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-rec",
+        "conchy-shot"
+       ],
+       "depends": [],
+       "why": "Запись экрана — отдельная программа, не часть скриншотера.",
+       "steps": [
+        "Выбор области: `conchy-shot --select` печатает геометрию, `conchy-rec --geometry` её принимает.",
+        "Захват через screencopy (позже ext-image-copy-capture, 5.5); кодирование по решению D3; звук с монитора PipeWire.",
+        "Индикатор записи с кнопкой «Стоп» в панели; файл в ~/Videos."
+       ],
+       "done_when": [
+        "Запись области 1 минуту в 60 fps без потерь кадров на встроенной графике."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "5.3",
+     "title": "OCR",
+     "tasks": [
+      {
+       "id": "5.3.1",
+       "title": "conchy-ocr: отдельная утилита",
+       "priority": "P3",
+       "milestone": "later",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-ocr"
+       ],
+       "depends": [],
+       "why": "Распознавание текста — третья отдельная программа, соединяется пайпом.",
+       "steps": [
+        "На входе картинка (файл или stdin), на выходе текст. Движок по решению D4.",
+        "Пример: `conchy-shot --stdout | conchy-ocr | wl-copy`, привязка к клавише в конфиге WM."
+       ],
+       "done_when": [
+        "Выделил область — текст оказался в буфере обмена."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "5.4",
+     "title": "Размытие фона",
+     "tasks": [
+      {
+       "id": "5.4.1",
+       "title": "ext-background-effect для панелей шелла",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "partial",
+       "repos": [
+        "conchy-shell",
+        "conchy-wm"
+       ],
+       "depends": [],
+       "why": "Самая востребованная фича niri 26.04; GNOME и Plasma 6.7 тоже её добавили. В conchy-wm протокол уже есть (handlers/background_effect.rs).",
+       "steps": [
+        "Проверить работу протокола в conchy-wm на foot или kitty.",
+        "Научить окна GPUI на layer-shell запрашивать область размытия (вероятно, понадобится правка в нашей обёртке GPUI).",
+        "Настройка «Размытие» в разделе «Внешний вид», по умолчанию выключена в программном рендере и на слабых GPU."
+       ],
+       "done_when": [
+        "Панель и лаунчер размывают фон при включённой настройке, и это не заметно по задержкам."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "5.5",
+     "title": "Новый протокол захвата экрана",
+     "tasks": [
+      {
+       "id": "5.5.1",
+       "title": "Исследовать ext-image-copy-capture",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "research",
+       "repos": [
+        "conchy-wm",
+        "smithay"
+       ],
+       "depends": [],
+       "why": "Преемник wlr-screencopy: захват отдельного окна, курсор отдельной сессией, захват только изменившихся областей. В niri — открытый PR #3942, поэтому можно успеть раньше апстрима.",
+       "steps": [
+        "В нашем форке smithay уже есть модули wayland/image_capture_source и wayland/image_copy_capture. Оценить, насколько они готовы.",
+        "Кому выгодно: conchy-shot (захват окна), conchy-rec, ScreenCast портала (сейчас через эмуляцию Mutter), wayvnc.",
+        "Итог — короткий документ с решением и оценкой."
+       ],
+       "done_when": [
+        "Документ в conchy-wm/docs: что даёт, сколько работы, решение."
+       ]
+      },
+      {
+       "id": "5.5.2",
+       "title": "Реализовать ext-image-copy-capture в conchy-wm",
+       "priority": "P3",
+       "milestone": "later",
+       "status": "todo",
+       "repos": [
+        "conchy-wm",
+        "conchy-shot"
+       ],
+       "depends": [
+        "5.5.1"
+       ],
+       "why": "Если исследование это одобрит.",
+       "steps": [
+        "Источники: выход (output) и окно (foreign toplevel). Сессии копирования и курсора.",
+        "wlr-screencopy оставить для старых клиентов; conchy-shot перевести первым."
+       ],
+       "done_when": [
+        "conchy-shot снимает отдельное окно без кадрирования по экрану."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "5.6",
+     "title": "Ночной режим",
+     "tasks": [
+      {
+       "id": "5.6.1",
+       "title": "Тёплый свет по расписанию",
+       "priority": "P3",
+       "milestone": "later",
+       "status": "todo",
+       "repos": [
+        "conchy-shell"
+       ],
+       "depends": [],
+       "why": "Низкий приоритет: разработчик им не пользуется, но многие ждут. В conchy-wm уже есть gamma_control.",
+       "steps": [
+        "Переключатель в быстрых настройках и ползунок температуры.",
+        "Расписание по закату и восходу, посчитанным локально по координатам, заданным вручную, без геосервисов."
+       ],
+       "done_when": [
+        "Вечером экран теплеет сам, утром возвращается."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "6",
+   "title": "Игры и Windows-программы",
+   "goal": "Поставил Conchy — поставил Steam — играешь. Windows-программы запускаются двойным щелчком.",
+   "epics": [
+    {
+     "id": "6.1",
+     "title": "Всё для игр из коробки",
+     "tasks": [
+      {
+       "id": "6.1.1",
+       "title": "Метапакет conchy-gaming",
+       "priority": "P1",
+       "milestone": "M3",
+       "status": "research",
+       "repos": [
+        "conchy-packages"
+       ],
+       "depends": [
+        "1.2.3"
+       ],
+       "why": "На CachyOS это делает cachyos-gaming-meta. На Void Steam из nonfree не тянет нужные 32-битные библиотеки, и люди спотыкаются.",
+       "steps": [
+        "Включить репозитории nonfree и multilib (через conchy-system).",
+        "Steam плюс 32-битные библиотеки, которые не подтягиваются сами: libgcc-32bit, libstdc++-32bit, libdrm-32bit, libglvnd-32bit, mesa-dri-32bit или nvidia-libs-32bit, vulkan-loader-32bit.",
+        "wine и wine-32bit, winetricks, gamemode, MangoHud, gamescope.",
+        "umu-launcher и сборка Proton (GE или cachyos): проверить, есть ли в Void, если нет — собрать пакеты самим."
+       ],
+       "done_when": [
+        "Свежая установка + conchy-gaming → вход в Steam → игра через Proton запускается."
+       ]
+      },
+      {
+       "id": "6.1.2",
+       "title": "Системный тюнинг для игр",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-system"
+       ],
+       "depends": [
+        "1.1.3",
+        "6.1.1"
+       ],
+       "why": "Те же настройки, которые CachyOS включает по умолчанию.",
+       "steps": [
+        "vm.max_map_count=2147483642, лимит открытых файлов, модуль ntsync для Wine и Proton (есть в ядре 6.14+).",
+        "Профиль gaming в conchy-system ставит пакет conchy-gaming."
+       ],
+       "done_when": [
+        "conchy-doctor в разделе игр показывает все пункты зелёными."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "6.2",
+     "title": ".exe двойным щелчком",
+     "tasks": [
+      {
+       "id": "6.2.1",
+       "title": "conchy-winrun: запуск Windows-программ",
+       "priority": "P1",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-winrun",
+        "conchy-files"
+       ],
+       "depends": [
+        "6.1.1"
+       ],
+       "why": "У разработчика это уже работает на CachyOS и стирает границу между системами. Нужно, чтобы так было у всех из коробки.",
+       "steps": [
+        "Обработчик по умолчанию для application/x-ms-dos-executable, application/vnd.microsoft.portable-executable, application/x-msi, application/x-msdownload.",
+        "Запуск через umu-run (Proton) или wine; префиксы по решению D5.",
+        "При первом запуске файла — вопрос «Это программа для Windows. Запустить?» с галочкой «Больше не спрашивать для этого файла».",
+        "После установщика — создать .desktop для установленной программы, чтобы она была в лаунчере."
+       ],
+       "done_when": [
+        "Двойной щелчок по setup.exe в conchy-files ставит программу, и она появляется в лаунчере."
+       ]
+      },
+      {
+       "id": "6.2.2",
+       "title": "binfmt_misc для запуска из терминала",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "research",
+       "repos": [
+        "новый: conchy-system"
+       ],
+       "depends": [
+        "6.2.1"
+       ],
+       "why": "`./program.exe` в терминале должно работать так же.",
+       "steps": [
+        "Регистрация по сигнатуре MZ через /etc/binfmt.d и службу binfmt под runit (проверить пакет binfmt-support в Void).",
+        "Учесть, что в AUR umu-binfmt конфликтует с собственной регистрацией wine; на Arch выбрать одно."
+       ],
+       "done_when": [
+        "`chmod +x app.exe && ./app.exe` запускает программу через conchy-winrun."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "6.3",
+     "title": "Игровой режим",
+     "tasks": [
+      {
+       "id": "6.3.1",
+       "title": "Переключатель и автоматический режим",
+       "priority": "P1",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "conchy-shell",
+        "conchy-wm"
+       ],
+       "depends": [],
+       "why": "Протоколы уже есть (tearing, VRR, HDR, direct scanout) — нужна одна кнопка.",
+       "steps": [
+        "Быстрый переключатель: gamemode, разрешение разрывов, VRR, отключение размытия и анимаций, «Не беспокоить», профиль питания «Производительность».",
+        "Автовключение, когда на весь экран открыто окно с app_id steam_app_* или gamescope; выключение после закрытия.",
+        "HDR для отдельных программ."
+       ],
+       "done_when": [
+        "Запуск игры включает режим сам, выход из игры возвращает всё как было."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "6.4",
+     "title": "Эмуляторы",
+     "tasks": [
+      {
+       "id": "6.4.1",
+       "title": "Набор эмуляторов при первом запуске",
+       "priority": "P3",
+       "milestone": "later",
+       "status": "todo",
+       "repos": [
+        "conchy-shell"
+       ],
+       "depends": [
+        "4.2.1"
+       ],
+       "why": "Удобная установка одним списком, без отдельной работы над каждым эмулятором.",
+       "steps": [
+        "Экран «Что ещё поставить?»: RetroArch, PCSX2, Dolphin и другие через xbps или Flatpak с помощью conchy-pkg."
+       ],
+       "done_when": [
+        "Отмеченные эмуляторы ставятся одной кнопкой."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "7",
+   "title": "Ноутбуки",
+   "goal": "Лимит заряда, отпечаток пальца и профили питания работают без ручной настройки.",
+   "epics": [
+    {
+     "id": "7.1",
+     "title": "Батарея и вход",
+     "tasks": [
+      {
+       "id": "7.1.1",
+       "title": "Лимит заряда батареи",
+       "priority": "P1",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "conchy-shell",
+        "новый: conchy-system"
+       ],
+       "depends": [
+        "1.1.3"
+       ],
+       "why": "Батарея, которая постоянно стоит на 100%, быстро изнашивается.",
+       "steps": [
+        "Стандартные файлы sysfs: /sys/class/power_supply/BAT*/charge_control_end_threshold и charge_control_start_threshold, если они есть.",
+        "На многих ноутбуках значение сбрасывается при загрузке — восстанавливать правилом udev при появлении батареи (conchy-system).",
+        "Если драйвер ноутбука этого не умеет — прямо сказать в интерфейсе.",
+        "Строка в разделе питания настроек; запись через помощника или права группы, выданные правилом udev."
+       ],
+       "done_when": [
+        "Лимит 80% держится после перезагрузки, на неподдерживаемых машинах есть понятное сообщение."
+       ]
+      },
+      {
+       "id": "7.1.2",
+       "title": "Вход по отпечатку пальца",
+       "priority": "P1",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "conchy-lock",
+        "новый: conchy-greet",
+        "conchy-shell"
+       ],
+       "depends": [
+        "2.1.2",
+        "2.2.1"
+       ],
+       "why": "Ожидаемая функция на современном ноутбуке.",
+       "steps": [
+        "fprintd и libfprint; pam_fprintd в conchy-lock, conchy-greet и polkit.",
+        "Пароль и палец параллельно: conchy-lock должен выдерживать два одновременных PAM-диалога.",
+        "Запись отпечатков в настройках через D-Bus net.reactivated.Fprint."
+       ],
+       "done_when": [
+        "Блокировка снимается пальцем или паролем, что окажется первым."
+       ]
+      },
+      {
+       "id": "7.1.3",
+       "title": "Профили питания на Void",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "partial",
+       "repos": [
+        "conchy-shell",
+        "conchy-packages"
+       ],
+       "depends": [],
+       "why": "Шелл уже показывает профили через PowerProfiles по D-Bus, но на Void нужен работающий демон.",
+       "steps": [
+        "Проверить power-profiles-daemon или tuned-ppd на Void под runit, добавить в conchy-laptop.",
+        "Автопереключение при работе от сети и от батареи — настройка."
+       ],
+       "done_when": [
+        "Профиль переключается из быстрых настроек на установленной Void-системе."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "8",
+   "title": "ИИ-ассистент как skill",
+   "goal": "Знания о Conchy и об устройстве работают в любом агенте, без собственной оболочки.",
+   "epics": [
+    {
+     "id": "8.1",
+     "title": "Skill и база знаний",
+     "tasks": [
+      {
+       "id": "8.1.1",
+       "title": "Skill conchy для пользователей",
+       "priority": "P1",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-skill"
+       ],
+       "depends": [
+        "2.5.2"
+       ],
+       "why": "Agent Skills — открытый стандарт (передан в Agentic AI Foundation), его понимают Claude Code, Codex, Gemini CLI, Cursor, Copilot и другие. Один пакет работает везде.",
+       "steps": [
+        "Структура: SKILL.md (когда применять, как устроен Conchy), references/ (слои настроек, где что лежит, разбор проблем со сном, звуком, порталами, GPU), scripts/ (обёртки над conchy-doctor --json).",
+        "Правила безопасности для агента: снимок перед системными правками, использовать CLI conchy-*, не трогать чужие конфиги.",
+        "Пакет ставит skill в /usr/share/conchy/skills/conchy; `conchy-skill link` создаёт ссылки в каталоги skills популярных агентов (точные пути проверить для каждого агента).",
+        "Справочник настроек генерировать из кода, чтобы он не устаревал."
+       ],
+       "done_when": [
+        "В Claude Code и ещё одном агенте вопрос «почему у меня не работает сон?» приводит к запуску conchy-doctor и разбору результата."
+       ]
+      },
+      {
+       "id": "8.1.2",
+       "title": "Аппаратная база знаний устройства",
+       "priority": "P2",
+       "milestone": "M3",
+       "status": "todo",
+       "repos": [
+        "новый: conchy-doctor",
+        "новый: conchy-skill"
+       ],
+       "depends": [
+        "8.1.1",
+        "2.4.4"
+       ],
+       "why": "Обещание из README: ассистент знает конкретное железо.",
+       "steps": [
+        "`conchy-doctor --facts` пишет ~/.local/share/conchy/knowledge/device.md: модель, драйверы, применённый профиль устройства, известные проблемы.",
+        "Skill читает этот файл первым делом."
+       ],
+       "done_when": [
+        "Агент отвечает с учётом модели ноутбука и применённых исправлений."
+       ]
+      },
+      {
+       "id": "8.1.3",
+       "title": "Skill для разработчиков Conchy",
+       "priority": "P1",
+       "milestone": "M1",
+       "status": "todo",
+       "repos": [
+        "conchy-os"
+       ],
+       "depends": [
+        "0.2.2",
+        "0.2.3"
+       ],
+       "why": "Рабочий процесс «возьми пункт 1.1.1 и сделай» должен быть одинаковым у всех агентов и у всех людей.",
+       "steps": [
+        "conchy-os/.agents/skills/conchy-dev/SKILL.md: прочитать пункт в roadmap.json, проверить зависимости, найти AGENTS.md нужных репозиториев, сделать, проверить каждый критерий «Готово, если», обновить статус.",
+        "Ссылка на skill из каждого AGENTS.md."
+       ],
+       "done_when": [
+        "Агент без подсказок выполняет небольшой пункт карты и обновляет его статус в том же PR."
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "sources": [
+  [
+   "It's FOSS: прогноз по десктопному Linux на 2026",
+   "https://itsfoss.com/news/linux-future-prediction-2026/"
+  ],
+  [
+   "Neowin: niri 26.04 получил размытие",
+   "https://www.neowin.net/amp/niri-2604-lands-with-long-awaited-blur-support/"
+  ],
+  [
+   "Phoronix: ext-background-effect в GNOME",
+   "https://phoronix.com/news/GNOME-Mutter-Background-Blur"
+  ],
+  [
+   "Phoronix: wayland-protocols 1.45",
+   "https://phoronix.com/news/Wayland-Protocols-1.45"
+  ],
+  [
+   "ext-image-copy-capture-v1 (описание протокола)",
+   "https://isaacfreund.com/docs/wayland/ext-image-copy-capture-v1"
+  ],
+  [
+   "xdg-session-management-v1 (описание протокола)",
+   "https://isaacfreund.com/docs/wayland/xdg-session-management-v1"
+  ],
+  [
+   "SDL: поддержка протокола session management",
+   "https://discourse.libsdl.org/t/sdl-wayland-add-support-for-the-session-management-protocol/68675"
+  ],
+  [
+   "It's FOSS: управление сессиями в Wayland",
+   "https://itsfoss.com/news/wayland-session-management/"
+  ],
+  [
+   "void-mklive",
+   "https://github.com/void-linux/void-mklive"
+  ],
+  [
+   "Arch Wiki: Suspend and hibernate",
+   "https://wiki.archlinux.org/title/Suspend"
+  ],
+  [
+   "Документация ядра: System Sleep States",
+   "https://docs.kernel.org/admin-guide/pm/sleep-states.html"
+  ],
+  [
+   "limine-snapper-sync (пакет CachyOS)",
+   "https://packages.cachyos.org/package/cachyos/any/limine-snapper-sync"
+  ],
+  [
+   "Форум CachyOS: пропадающие пункты снимков в Limine",
+   "https://discuss.cachyos.org/t/limine-btrfs-snapshots-stopped-being-added-to-bootloader-snapper/20388"
+  ],
+  [
+   "CachyOS Wiki: игры",
+   "https://wiki.cachyos.org/configuration/gaming/"
+  ],
+  [
+   "AUR: umu-binfmt",
+   "https://aur.archlinux.org/packages/umu-binfmt"
+  ],
+  [
+   "Steam на Void Linux",
+   "https://sprinklednights.codeberg.page/weblog/installing-and-configuring-steam-on-void-linux.html"
+  ],
+  [
+   "Agent Skills: открытый стандарт",
+   "https://agentskills.io/"
+  ],
+  [
+   "Anthropic: передача Agent Skills в Agentic AI Foundation",
+   "https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation"
+  ],
+  [
+   "LWN: bootc",
+   "https://lwn.net/Articles/1042708/"
+  ]
+ ]
+}
+</script>
+<script>
+(function () {
+  const PAGE_URL = "";
+  const D = JSON.parse(document.getElementById("roadmap-data").textContent);
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const code = (s) => esc(s).replace(/`([^`]+)`/g, "<code class=\"mono\">$1</code>");
+  const anchor = (id) => "t-" + id.replace(/\./g, "-");
+
+  const MS = Object.fromEntries(D.milestones.map((m) => [m.id, m]));
+  const MS_SHORT = { M1: "M1", M2: "M2", M3: "M3", later: "потом" };
+  const STATUS = { todo: "не начато", partial: "частично", research: "исследовать", done: "готово" };
+  const PRIO_HINT = { P0: "блокирует веху", P1: "важно для вехи", P2: "желательно", P3: "когда-нибудь" };
+
+  const tasks = [];
+  D.phases.forEach((p) => p.epics.forEach((e) => e.tasks.forEach((t) => tasks.push(Object.assign(t, { phase: p, epic: e })))));
+  const byId = Object.fromEntries(tasks.map((t) => [t.id, t]));
+  const needed = {};
+  tasks.forEach((t) => t.depends.forEach((d) => (needed[d] = needed[d] || []).push(t.id)));
+  const decFor = {};
+  D.decisions.forEach((d) => d.affects.forEach((id) => (decFor[id] = decFor[id] || []).push(d)));
+
+  // facts
+  const cnt = (f) => tasks.filter(f).length;
+  $("#facts").innerHTML = [
+    ["обновлено", D.updated],
+    ["пунктов", tasks.length],
+    ["в M1", cnt((t) => t.milestone === "M1")],
+    ["P0", cnt((t) => t.priority === "P0")],
+    ["открытых решений", D.decisions.length],
+  ].map(([k, v]) => `<span class="fact">${esc(k)} <b>${esc(v)}</b></span>`).join("");
+
+  // milestones
+  const state = { ms: null, pr: new Set(), st: new Set(), q: "" };
+  function renderMilestones() {
+    $("#ms-grid").innerHTML = D.milestones.map((m) => {
+      const ts = tasks.filter((t) => t.milestone === m.id);
+      const n = ts.length || 1;
+      const part = (s) => ts.filter((t) => t.status === s).length;
+      const done = part("done"), partial = part("partial"), research = part("research");
+      return `<button type="button" class="ms" data-ms="${m.id}" aria-pressed="${state.ms === m.id}">
+        <span class="ms-top"><span class="ms-id">${esc(MS_SHORT[m.id])}</span><span class="ms-count">${done} из ${ts.length} готово</span></span>
+        <h3>${esc(m.title)}</h3>
+        <p>${esc(m.goal)}</p>
+        <span class="bar" aria-label="готово ${done}, частично ${partial}, исследовать ${research}">
+          <i class="b-done" style="width:${(done / n) * 100}%"></i><i class="b-partial" style="width:${(partial / n) * 100}%"></i><i class="b-research" style="width:${(research / n) * 100}%"></i>
+        </span>
+      </button>`;
+    }).join("");
+  }
+  $("#ms-grid").addEventListener("click", (e) => {
+    const b = e.target.closest(".ms"); if (!b) return;
+    state.ms = state.ms === b.dataset.ms ? null : b.dataset.ms;
+    sync(); $("#tasks").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+
+  // principles
+  $("#pr-grid").innerHTML = D.principles.map((p) => `<div class="pr"><div class="pr-title"><span>${esc(p.title)}</span><span class="tag ${p.state === "рекомендация" ? "rec" : ""}">${esc(p.state)}</span></div><p>${esc(p.text)}</p></div>`).join("");
+
+  // strip
+  $("#strip").innerHTML = D.phases.map((p) => `<div class="col">
+      <div class="col-head"><span class="col-num">${esc(p.id)}</span><span class="col-title">${esc(p.title)}</span></div>
+      <ul>${p.epics.map((e) => `<li><button type="button" data-epic="${esc(e.id)}"><span class="eid">${esc(e.id)}</span><span>${esc(e.title)}</span><span class="dots">${e.tasks.map((t) => `<i class="dot m-${t.milestone}" title="${esc(t.id + " · " + MS_SHORT[t.milestone])}"></i>`).join("")}</span></button></li>`).join("")}</ul>
+    </div>`).join("");
+  $("#strip").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-epic]"); if (!b) return;
+    resetFilters();
+    const el = document.getElementById("e-" + b.dataset.epic.replace(/\./g, "-"));
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  // prompt for agents
+  function promptFor(t) {
+    const deps = t.depends.length ? t.depends.map((d) => `${d} «${byId[d].title}» (${STATUS[byId[d].status]})`).join("; ") : "нет";
+    const decs = (decFor[t.id] || []).map((d) => `${d.id} «${d.title}»: ${d.options}`);
+    const where = PAGE_URL ? `${PAGE_URL}#${anchor(t.id)} (данные — в блоке roadmap-data в исходнике страницы) или conchy-os/roadmap.json, если он уже есть` : "файл roadmap.html (все данные — JSON-блок roadmap-data в его исходнике) или conchy-os/roadmap.json, если он уже есть";
+    return [
+      `Задача ${t.id} «${t.title}» из дорожной карты Conchy OS.`,
+      `Карта: ${where}.`,
+      `Приоритет ${t.priority}, веха ${MS_SHORT[t.milestone]} («${MS[t.milestone].title}»). Статус сейчас: ${STATUS[t.status]}.`,
+      `Репозитории: ${t.repos.join(", ")}.`,
+      `Зависимости: ${deps}. Если какая-то не сделана, остановись и сообщи.`,
+      decs.length ? `Открытые решения по этой задаче (если не принято — спроси человека, не выбирай сам):\n- ${decs.join("\n- ")}` : null,
+      "",
+      "Зачем:",
+      t.why,
+      "",
+      "Что сделать:",
+      t.steps.map((s) => "- " + s).join("\n"),
+      "",
+      "Готово, если:",
+      t.done_when.map((s) => "- " + s).join("\n"),
+      "",
+      "Правила проекта: прочитай AGENTS.md в затронутых репозиториях; свой код только на Rust; одна утилита — одна задача; без номеров версий (rolling release); изменения уходят в main; не трогай живую сессию пользователя (без hyprctl reload, без pkill -f, XDG_CONFIG_HOME подменяй только в песочнице). В конце покажи, как ты проверил каждый пункт «Готово, если», и обнови status этой задачи в conchy-os/roadmap.json, если файл уже есть.",
+    ].filter((x) => x !== null).join("\n");
+  }
+
+  // list
+  const list = $("#list");
+  list.innerHTML = D.phases.map((p) => `<div class="phase" data-phase="${esc(p.id)}">
+      <div class="phase-head"><h2><span class="pn">${esc(p.id)}</span>${esc(p.title)}</h2><p>${esc(p.goal)}</p></div>
+      ${p.epics.map((e) => `<div class="epic" id="e-${e.id.replace(/\./g, "-")}" data-epic="${esc(e.id)}">
+        <div class="epic-title">${esc(e.id)}<b>${esc(e.title)}</b></div>
+        ${e.tasks.map(taskHTML).join("")}
+      </div>`).join("")}
+    </div>`).join("");
+
+  function repoHTML(r) { const isNew = r.startsWith("новый"); return `<span class="repo ${isNew ? "new" : ""}">${esc(r)}</span>`; }
+  function depBtn(id) { const t = byId[id]; return `<button type="button" class="dep" data-goto="${esc(id)}" title="${esc(t.title)}">${esc(id)}<span class="ds">${esc(STATUS[t.status])}</span></button>`; }
+  function taskHTML(t) {
+    const decs = decFor[t.id] || [];
+    return `<details class="task" id="${anchor(t.id)}" data-id="${esc(t.id)}">
+      <summary>
+        <span class="tid">${esc(t.id)}</span>
+        <span class="ttitle">${esc(t.title)}</span>
+        <span class="badges">
+          <span class="b p-${t.priority}" title="${esc(PRIO_HINT[t.priority])}">${t.priority}</span>
+          <span class="b mb">${esc(MS_SHORT[t.milestone])}</span>
+          <span class="b s-${t.status}">${esc(STATUS[t.status])}</span>
+        </span>
+      </summary>
+      <div class="task-body">
+        <div class="main-col">
+          <div><h4>Зачем</h4><p>${code(t.why)}</p></div>
+          <div><h4>Что сделать</h4><ul>${t.steps.map((s) => `<li>${code(s)}</li>`).join("")}</ul></div>
+          <div><h4>Готово, если</h4><ul class="done-list">${t.done_when.map((s) => `<li>${code(s)}</li>`).join("")}</ul></div>
+        </div>
+        <div class="side-col">
+          <div><h4>Репозитории</h4><div>${t.repos.map(repoHTML).join("")}</div></div>
+          <div><h4>Зависит от</h4>${t.depends.length ? `<div class="deps">${t.depends.map(depBtn).join("")}</div>` : `<span class="muted">ничего</span>`}</div>
+          ${needed[t.id] ? `<div><h4>Нужен для</h4><div class="deps">${needed[t.id].map(depBtn).join("")}</div></div>` : ""}
+          ${decs.length ? `<div><h4>Решения</h4><div class="deps">${decs.map((d) => `<a class="dep" href="#d-${d.id}" title="${esc(d.title)}">${d.id}</a>`).join("")}</div></div>` : ""}
+          <div class="actions">
+            <button type="button" class="btn" data-copy="prompt">Скопировать задание</button>
+            <button type="button" class="btn" data-copy="link">Ссылка</button>
+          </div>
+        </div>
+        <details class="prompt"><summary>Задание для агента целиком</summary><pre>${esc(promptFor(t))}</pre></details>
+      </div>
+    </details>`;
+  }
+
+  // filters
+  const mkChips = (el, items, key) => {
+    el.innerHTML = items.map(([v, label]) => `<button type="button" class="chip" data-k="${key}" data-v="${v}" aria-pressed="false">${esc(label)}</button>`).join("");
+  };
+  mkChips($("#f-ms"), [["M1", "M1"], ["M2", "M2"], ["M3", "M3"], ["later", "потом"]], "ms");
+  mkChips($("#f-pr"), [["P0", "P0"], ["P1", "P1"], ["P2", "P2"], ["P3", "P3"]], "pr");
+  mkChips($("#f-st"), [["todo", "не начато"], ["partial", "частично"], ["research", "исследовать"], ["done", "готово"]], "st");
+  $("#tasks").addEventListener("click", (e) => {
+    const c = e.target.closest(".chip"); if (!c) return;
+    const k = c.dataset.k, v = c.dataset.v;
+    if (k === "ms") state.ms = state.ms === v ? null : v;
+    else { const s = state[k]; s.has(v) ? s.delete(v) : s.add(v); }
+    sync();
+  });
+  $("#q").addEventListener("input", (e) => { state.q = e.target.value.trim().toLowerCase(); sync(); });
+  function resetFilters() { state.ms = null; state.pr.clear(); state.st.clear(); state.q = ""; $("#q").value = ""; sync(); }
+  $("#reset").addEventListener("click", resetFilters);
+  $("#expand").addEventListener("click", () => {
+    const visible = [...document.querySelectorAll("details.task")].filter((d) => !d.hidden);
+    const open = !visible.every((d) => d.open);
+    visible.forEach((d) => (d.open = open));
+    $("#expand").textContent = open ? "Свернуть все" : "Раскрыть все";
+  });
+
+  const hay = (t) => [t.id, t.title, t.why, ...t.steps, ...t.done_when, ...t.repos].join(" ").toLowerCase();
+  function sync() {
+    document.querySelectorAll(".chip").forEach((c) => {
+      const k = c.dataset.k, v = c.dataset.v;
+      c.setAttribute("aria-pressed", k === "ms" ? String(state.ms === v) : String(state[k].has(v)));
+    });
+    renderMilestones();
+    let shown = 0;
+    tasks.forEach((t) => {
+      const ok = (!state.ms || t.milestone === state.ms) && (!state.pr.size || state.pr.has(t.priority)) && (!state.st.size || state.st.has(t.status)) && (!state.q || hay(t).includes(state.q));
+      document.getElementById(anchor(t.id)).hidden = !ok;
+      if (ok) shown++;
+    });
+    document.querySelectorAll(".epic").forEach((e) => { e.hidden = !e.querySelector("details.task:not([hidden])"); });
+    document.querySelectorAll(".phase").forEach((p) => { p.hidden = !p.querySelector(".epic:not([hidden])"); });
+    $("#count").textContent = `Показано ${shown} из ${tasks.length}`;
+    $("#empty").hidden = shown > 0;
+  }
+
+  function goto(id) {
+    const t = byId[id]; if (!t) return;
+    const el = document.getElementById(anchor(id));
+    if (el.hidden) resetFilters();
+    el.open = true;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  list.addEventListener("click", async (e) => {
+    const d = e.target.closest("[data-goto]");
+    if (d) { e.preventDefault(); goto(d.dataset.goto); return; }
+    const b = e.target.closest("[data-copy]"); if (!b) return;
+    const t = byId[b.closest("details.task").dataset.id];
+    const text = b.dataset.copy === "prompt" ? promptFor(t) : (PAGE_URL || location.href.split("#")[0]) + "#" + anchor(t.id);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(b.dataset.copy === "prompt" ? `Задание ${t.id} скопировано` : "Ссылка скопирована");
+    } catch (_) {
+      const p = b.closest(".task-body").querySelector(".prompt");
+      p.open = true;
+      if (b.dataset.copy === "prompt") { const r = document.createRange(); r.selectNodeContents(p.querySelector("pre")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+      toast(b.dataset.copy === "prompt" ? "Не удалось скопировать — текст выделен, нажмите Ctrl+C" : text);
+    }
+  });
+  let tt;
+  function toast(msg) { const el = $("#toast"); el.textContent = msg; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => (el.hidden = true), 2600); }
+
+  // decisions
+  $("#dec-list").innerHTML = D.decisions.map((d) => `<div class="dec" id="d-${d.id}"><span class="did">${d.id}</span><div><h3>${esc(d.title)}</h3><p>${esc(d.options)}</p></div><div class="deps">${d.affects.map((id) => `<button type="button" class="dep" data-goto="${esc(id)}" title="${esc(byId[id].title)}">${esc(id)}</button>`).join("")}</div></div>`).join("");
+  $("#dec-list").addEventListener("click", (e) => { const d = e.target.closest("[data-goto]"); if (d) goto(d.dataset.goto); });
+
+  // sources
+  $("#sources-list").innerHTML = D.sources.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join("");
+
+  sync();
+  function fromHash() { const h = location.hash.slice(1); if (h.startsWith("t-")) goto(h.slice(2).replace(/-/g, ".")); }
+  window.addEventListener("hashchange", fromHash);
+  fromHash();
+})();
+</script>
+</body>
+</html>
