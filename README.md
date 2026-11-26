@@ -1,68 +1,81 @@
 # Conchy OS: Modern Scrolling-Tiling Desktop Environment & Opinionated OS
 
-Независимое, легковесное и бескомпромиссное десктопное окружение (DE) и дистрибутив на базе **Void Linux**, построенное по философии Unix и принципам максимальной производительности (Rust-only, Wayland-first, Scrolling-first).
+Независимое, легковесное и бескомпромиссное десктопное окружение (DE) и rolling-дистрибутив на базе **Void Linux**, построенное по философии Unix и принципам максимальной производительности (Rust-only, Wayland-first, Scrolling-first).
 
 ---
 
 ## 🧭 Ключевые принципы
 
-1. **Scrolling-first (ленточный тайлинг):** Оконный менеджер [**`conchy-wm`**](https://github.com/conchy-os/conchy-wm) с бесконечной горизонтальной лентой колонок — самый эргономичный способ организации окон для современных дисплеев и ультрабуков.
-2. **Wayland & Rust First:** Все компоненты системы написаны на Rust с фокусом на минимальное потребление ОЗУ, мгновенный отклик и типобезопасность.
-3. **Аппаратные фиксы и HDR "из коробки":**
-   - Полная поддержка расширенного динамического диапазона (HDR) через протоколы `wp_color_management_v1` и `frog_color_management_v1` (готовность к современным 3.1K OLED панелям и HDR в играх через Proton/Wine).
-   - Поддержка `linux-drm-syncobj-v1` (Explicit Sync) — устранение статтеров и задержек на GPU Intel, AMD и Nvidia.
-   - Поддержка `wp_tearing_control_v1` (async pageflips) и прямой скан-аут (Direct Scanout) для сверхнизкого инпут-лага в играх.
-   - Нативное сворачивание окон (Minimizing).
-4. **Void Linux First:**
-   - Никакой зависимости от `systemd`.
-   - Собственный легковесный диспетчер сессий (`session/`), обеспечивающий D-Bus активацию порталов (`xdg-desktop-portal`), PipeWire и супервизию процессов окружения.
-5. **Opinionated OS:**
-   - Btrfs с сабволюмами и автоматическими снапшотами Snapper.
-   - Полнодисковое шифрование LUKS2 + авторазблокировка через TPM2 PIN + Secure Boot.
-   - Загрузчик Limine с поддержкой прямого старта из Btrfs-снапшотов.
-   - Встроенный AI-ассистент с аппаратной базой знаний конкретного устройства.
+1. **Rolling release, без версий:** нет нумерованных релизов; пакеты помечаются датой сборки (`YYYYMMDD`), образы ISO — датой. Свежая установка и обновлённая система приходят к одинаковому состоянию.
+2. **Scrolling-first (ленточный тайлинг):** оконный менеджер [**`conchy-wm`**](https://github.com/conchy-os/conchy-wm) с бесконечной горизонтальной лентой колонок и нативным сворачиванием окон (`Minimize`).
+3. **Wayland & Rust Only:** весь собственный код пишется на Rust (без GTK и Qt); одна утилита решает одну задачу.
+4. **Аппаратные фиксы и HDR:**
+   - Поддержка HDR через `wp_color_management_v1` и `frog_color_management_v1`.
+   - Поддержка `linux-drm-syncobj-v1` (Explicit Sync) и `wp_tearing_control_v1` / Direct Scanout.
+5. **Void Linux First:**
+   - Без `systemd` (glibc, `runit`, `xbps`).
+   - Оркестратор сессии [**`conchy-session`**](https://github.com/conchy-os/conchy-session) поднимает D-Bus активацию, композитор, шелл, PipeWire и супервизию сервисов.
+6. **Что в планах (см. [дорожную карту](docs/roadmap.html)):**
+   - Btrfs с подтомами и снапшотами Snapper — в планах ([4.1.1](docs/roadmap.html#t-4-1-1), [4.1.3](docs/roadmap.html#t-4-1-3)).
+   - Полнодисковое шифрование LUKS2, авторазблокировка TPM2 и Secure Boot — в планах ([3.5.1](docs/roadmap.html#t-3-5-1), фаза «потом»).
+   - Загрузчик Limine со стартом из снимков Btrfs — в планах ([3.5.1](docs/roadmap.html#t-3-5-1), [4.1.3](docs/roadmap.html#t-4-1-3)).
+   - ИИ-помощник как Agent Skill с аппаратной базой знаний устройства — в планах ([8.1.1](docs/roadmap.html#t-8-1-1), [8.1.2](docs/roadmap.html#t-8-1-2)).
 
 ---
 
-## 📂 Структура репозитория
+## 📂 Структура `conchy-os` и экосистемы
 
+`conchy-os` — мета-репозиторий дистрибутива (документация, дорожная карта, скрипты запуска и будущие сборка ISO, установщик и профили устройств). Компоненты окружения живут в отдельных репозиториях на ветке `main` (без git-сабмодулей):
+
+### Внутри `conchy-os`
+```text
+conchy-os/
+├── README.md
+├── ROADMAP.md                # Правила работы с дорожной картой
+├── roadmap.json              # Машиночитаемые данные карты (источник правды)
+├── AGENTS.md                 # Правила для ИИ-агентов (CLAUDE.md -> AGENTS.md)
+├── scripts/
+│   ├── build-roadmap.py      # Генерация и проверка docs/roadmap.html из roadmap.json
+│   ├── run-nested.sh         # Запуск композитора во вложенном окне (бинарники из ../conchy-*)
+│   └── nested-config.kdl     # Конфигурация для вложенного тестирования (Mod = Alt)
+└── docs/
+    ├── ARCHITECTURE.md       # Архитектура окружения и компонентов
+    ├── RESEARCH.md           # Сравнительный анализ форков Niri и решений проблем
+    └── roadmap.html          # Интерактивная дорожная карта проекта
 ```
-my-linux/
-├── compositor/           # Патченный композитор Niri (HDR, Tearing, SyncObj, Minimizing, Vulkan)
-├── smithay/              # Модифицированный Smithay (DRM atomic colorop, HDR connectors)
-├── session/              # Rust Session Manager для Void Linux (замена systemd --user)
-├── shell/                # Системный шелл на GPUI (панель, трей, OSD, Quick Settings, лаунчер)
-├── config/               # Унифицированный KDL-конфигурационный демон, библиотека и CLI
-├── shot/                 # Инструмент скриншотов с canvas UX и аннотациями
-├── files/                # Быстрый файловый менеджер на GPUI с анализом диска и тремапом
-├── portal/               # Собственный Rust-бэкенд xdg-desktop-portal (Settings, Screenshare, etc.)
-├── lock/                 # Легковесный блокировщик экрана ext-session-lock-v1 с PAM
-├── vpnx/                 # Mihomo-based VPN клиент и сервис с D-Bus интеграцией
-├── scripts/              # Скрипты запуска и тестовые конфигурации
-│   ├── run-nested.sh     # Запуск композитора во вложенном окне на текущем десктопе
-│   └── nested-config.kdl # Конфигурация для быстрого тестирования (Mod = Alt)
-├── packages/             # [В разработке] Шаблоны сборки пакетов xbps-src
-└── docs/                 # Документация и исследования
-    ├── RESEARCH.md       # Сравнительный анализ форков Niri и решений проблем
-    └── ARCHITECTURE.md   # Архитектурный план компонентов DE
-```
+
+### Репозитории компонентов (`github.com/conchy-os/*`)
+
+| Репозиторий | Назначение |
+| :--- | :--- |
+| [**`conchy-wm`**](https://github.com/conchy-os/conchy-wm) | Скроллинг-тайлинг Wayland-композитор (форк Niri: HDR, Tearing, SyncObj, Minimizing, Vulkan) |
+| [**`smithay`**](https://github.com/conchy-os/smithay) | Модифицированный Smithay (DRM atomic colorop, HDR connectors) |
+| [**`conchy-session`**](https://github.com/conchy-os/conchy-session) | Оркестратор пользовательской сессии Wayland и супервизор процессов под Void/runit |
+| [**`conchy-shell`**](https://github.com/conchy-os/conchy-shell) | Системный шелл на GPUI: панель, трей, OSD, док, лаунчер, настройки, эквалайзер |
+| [**`conchy-config`**](https://github.com/conchy-os/conchy-config) | Единый KDL-демон `org.conchy.Config`, библиотека схем и CLI |
+| [**`conchy-files`**](https://github.com/conchy-os/conchy-files) | Файловый менеджер на GPUI с анализом занятого места (treemap) и режимом пикера |
+| [**`conchy-shot`**](https://github.com/conchy-os/conchy-shot) | Инструмент скриншотов и аннотаций с единым мультимониторным холстом |
+| [**`conchy-portal`**](https://github.com/conchy-os/conchy-portal) | Собственный Rust-бэкенд `xdg-desktop-portal` (Settings, Screenshot, FileChooser, AppChooser, Access…) |
+| [**`conchy-lock`**](https://github.com/conchy-os/conchy-lock) | Блокировщик экрана `ext-session-lock-v1` на `tiny-skia` + PAM |
+| [**`conchy-vpnx`**](https://github.com/conchy-os/conchy-vpnx) | VPN-клиент и D-Bus демон на базе `mihomo` |
+| [**`conchy-packages`**](https://github.com/conchy-os/conchy-packages) | Репозиторий пакетов: шаблоны `xbps-src` для Void Linux и будущие `PKGBUILD` для Arch |
 
 ---
 
 ## 🚀 Быстрый старт (Тестирование на хосте)
 
-Для быстрого цикла разработки не требуется выходить из текущего сеанса или перезагружаться. Композитор запускается как обычное окно внутри текущего сеанса (Hyprland / CachyOS).
+Клонируйте `conchy-os` и нужные репозитории компонентов рядом в общий каталог (либо задайте `CONCHY_WORKSPACE=/path/to/repos`). Композитор запускается как обычное окно внутри текущего сеанса без выхода из сессии:
 
-### Запуск во вложенном окне:
 ```bash
 ./scripts/run-nested.sh
 ```
 
-Внутри окна клавиша `Mod` автоматически назначена на **`Alt`**, чтобы не перехватывать системные хоткеи хоста (`Super`):
+Внутри вложенного окна клавиша `Mod` назначена на **`Alt`**, чтобы не перехватывать системные хоткеи хоста (`Super`):
 - `Alt + Enter` / `Alt + T` — открыть терминал (`alacritty`)
-- `Alt + D` — лаунчер приложений (`fuzzel`)
+- `Alt + D` — лаунчер `conchy-shell` (`Alt + Shift + D` — `fuzzel`)
+- `Alt + I` — центр управления `conchy-shell`
 - `Alt + Q` — закрыть окно
-- `Alt + M` — свернуть окно (Minimize)
+- `Alt + M` — свернуть окно (`Minimize`)
 - `Alt + H / L` (или `Alt + Left / Right`) — горизонтальный скроллинг колонок
-- `Alt + Tab` / `Alt + O` — режим обзора (Overview)
+- `Alt + Tab` / `Alt + O` — режим обзора (`Overview`)
 - `Alt + Shift + E` — закрыть вложенный сеанс
