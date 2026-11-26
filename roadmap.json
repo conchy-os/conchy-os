@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-26",
+ "updated": "2026-11-27",
  "milestones": [
   {
    "id": "M1",
@@ -859,7 +859,7 @@
        "title": "Логи служб сессии",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-session"
        ],
