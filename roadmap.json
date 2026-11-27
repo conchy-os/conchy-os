@@ -676,6 +676,7 @@
        "priority": "P0",
        "milestone": "M1",
        "status": "todo",
+       "owner": "Aleksandr-fedoseev",
        "repos": [
         "conchy-shell",
         "conchy-session"
@@ -880,6 +881,7 @@
        "priority": "P0",
        "milestone": "M1",
        "status": "todo",
+       "owner": "Aleksandr-fedoseev",
        "repos": [
         "новый: conchy-doctor"
        ],
