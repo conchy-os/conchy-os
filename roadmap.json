@@ -1595,6 +1595,7 @@
        "priority": "P2",
        "milestone": "M3",
        "status": "research",
+       "owner": "Be4Die",
        "repos": [
         "conchy-wm",
         "smithay"
@@ -1643,7 +1644,8 @@
        "title": "Тёплый свет по расписанию",
        "priority": "P3",
        "milestone": "later",
-       "status": "todo",
+       "status": "partial",
+       "owner": "Be4Die",
        "repos": [
         "conchy-shell"
        ],
@@ -1965,7 +1967,8 @@
        "title": "Skill для разработчиков Conchy",
        "priority": "P1",
        "milestone": "M1",
-       "status": "todo",
+       "status": "partial",
+       "owner": "Be4Die",
        "repos": [
         "conchy-os"
        ],
