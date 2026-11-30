@@ -626,7 +626,7 @@
        "title": "Общий крейт экрана блокировки",
        "priority": "P1",
        "milestone": "M1",
-       "status": "partial",
+       "status": "done",
        "owner": "Be4Die",
        "repos": [
         "conchy-lock"
