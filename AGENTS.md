@@ -4,7 +4,7 @@
 
 ## Общие правила Conchy OS
 
-- **Карта и источники правды:** [`ROADMAP.md`](ROADMAP.md), [`roadmap.json`](roadmap.json) и [`docs/roadmap.html`](docs/roadmap.html).
+- **Карта и источники правды:** [`ROADMAP.md`](ROADMAP.md), [`roadmap.json`](roadmap.json), [`docs/roadmap.html`](docs/roadmap.html) и skill разработчика [`conchy-dev`](.agents/skills/conchy-dev/SKILL.md).
 - **Принципы:**
   - **Rolling release без номеров версий:** даты сборки (`YYYYMMDD`) вместо версий; свежая установка равна обновлённой.
   - **Void в первую очередь, Arch во вторую:** целевой стек — Void Linux (`runit`, `xbps`, `glibc`; без `musl`).
