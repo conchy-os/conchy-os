@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06",
+ "updated": "2026-12-07",
  "milestones": [
   {
    "id": "M1",
@@ -73,7 +73,7 @@
   {
    "id": "D1",
    "title": "Где хостить репозиторий пакетов",
-   "options": "GitHub Pages или Releases (бесплатно, лимиты на размер) / свой сервер или S3 (контроль, деньги)",
+   "options": "РЕШЕНО: GitHub Pages (xbps-репозиторий) + GitHub Releases (ISO). (Вариант был: свой сервер или S3)",
    "affects": [
     "1.2.4",
     "3.1.1"
@@ -82,7 +82,7 @@
   {
    "id": "D2",
    "title": "Нужен ли канал testing",
-   "options": "Один канал (main → сразу всем после автотестов) / testing для разработчиков и current для остальных, как testing у Arch. Это не версии, а очередь.",
+   "options": "РЕШЕНО: Один канал (main → сразу всем после автотестов). (Вариант был: testing + current)",
    "affects": [
     "1.1.1",
     "1.2.4"
@@ -115,7 +115,7 @@
   {
    "id": "D6",
    "title": "Где живёт менеджер простоя",
-   "options": "Отдельный бинарь conchy-idle под надзором conchy-session (рекомендация) / внутри conchy-session",
+   "options": "РЕШЕНО: Отдельный бинарь conchy-idle под надзором conchy-session.",
    "affects": [
     "2.3.1"
    ]
@@ -123,7 +123,7 @@
   {
    "id": "D7",
    "title": "В каком композиторе работает экран входа",
-   "options": "conchy-wm в режиме greeter (один стек, рекомендация) / cage (проще, но чужой код)",
+   "options": "РЕШЕНО: conchy-wm в режиме greeter (один стек).",
    "affects": [
     "2.1.2"
    ]
@@ -139,7 +139,7 @@
   {
    "id": "D9",
    "title": "Новые утилиты: отдельные репозитории или один conchy-tools",
-   "options": "Крупные (greet, install, pkg, system) — отдельно; мелкие CLI (doctor, dev, winrun, ocr) — вместе или отдельно",
+   "options": "РЕШЕНО: Отдельные репозитории для компонентов (conchy-doctor, conchy-greet, conchy-idle, и далее greet, install, pkg, system…).",
    "affects": [
     "2.5.2",
     "1.4.1",
@@ -326,7 +326,8 @@
        "title": "Документ «Модель доставки»",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
+       "owner": "Be4Die",
        "repos": [
         "conchy-os"
        ],
@@ -350,7 +351,7 @@
        "title": "Слой заводских настроек во всех программах",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-config",
         "conchy-shell",
@@ -484,7 +485,7 @@
        "title": "Схема версий для rolling",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-packages"
        ],
@@ -506,7 +507,7 @@
        "title": "Метапакеты",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-packages"
        ],
@@ -528,7 +529,7 @@
        "title": "Репозиторий пакетов и сборка в CI",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-packages",
         ".github"
@@ -647,7 +648,7 @@
        "title": "conchy-greet для greetd",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-greet",
         "conchy-wm"
@@ -677,7 +678,7 @@
        "title": "Polkit-агент в conchy-shell",
        "priority": "P0",
        "milestone": "M1",
-       "status": "partial",
+       "status": "done",
        "owner": "Aleksandr-fedoseev",
        "repos": [
         "conchy-shell",
@@ -707,7 +708,7 @@
        "title": "Менеджер простоя",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "owner": "Aleksandr-fedoseev",
        "repos": [
         "новый: conchy-idle",
@@ -731,7 +732,7 @@
        "title": "Блокировка перед сном и при закрытии крышки",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-idle",
         "conchy-lock"
@@ -883,7 +884,7 @@
        "title": "conchy-doctor",
        "priority": "P0",
        "milestone": "M1",
-       "status": "partial",
+       "status": "done",
        "owner": "Aleksandr-fedoseev",
        "repos": [
         "новый: conchy-doctor"
@@ -913,7 +914,7 @@
        "title": "Проверить и включить ScreenCast, Notification, Inhibit",
        "priority": "P0",
        "milestone": "M1",
-       "status": "partial",
+       "status": "done",
        "repos": [
         "conchy-portal",
         "conchy-wm",
@@ -944,7 +945,7 @@
        "title": "conchy-wm — основной бэкенд шелла",
        "priority": "P1",
        "milestone": "M1",
-       "status": "partial",
+       "status": "done",
        "repos": [
         "conchy-shell"
        ],
@@ -977,7 +978,7 @@
        "title": "Скрипт build-iso на void-mklive",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-os"
        ],
@@ -1008,7 +1009,7 @@
        "title": "/etc/skel и первый вход без dotfiles",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-packages",
         "conchy-session",
@@ -1032,7 +1033,7 @@
        "title": "Сценарий проверки чистого пользователя",
        "priority": "P1",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-os"
        ],
@@ -1060,7 +1061,7 @@
        "title": "run-vm.sh: QEMU с ускорением и без",
        "priority": "P0",
        "milestone": "M1",
-       "status": "todo",
+       "status": "done",
        "owner": "Aleksandr-fedoseev",
        "repos": [
         "conchy-os"
@@ -1082,7 +1083,7 @@
        "title": "Работа без GPU: lavapipe и llvmpipe",
        "priority": "P0",
        "milestone": "M1",
-       "status": "research",
+       "status": "done",
        "repos": [
         "conchy-shell",
         "conchy-wm",

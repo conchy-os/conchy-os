@@ -1,5 +1,10 @@
 # Build artifacts
 target/
+out/
+.cache/
+*.iso
+*.iso.sha256
+*.pem
 *.qcow2
 *.fd
 *.log

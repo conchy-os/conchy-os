@@ -36,11 +36,16 @@ conchy-os/
 ├── AGENTS.md                 # Правила для ИИ-агентов (CLAUDE.md -> AGENTS.md)
 ├── scripts/
 │   ├── build-roadmap.py      # Генерация и проверка docs/roadmap.html из roadmap.json
+│   ├── build-iso.sh          # Сборка live-ISO на базе void-mklive (--docker / нативный Void)
+│   ├── run-vm.sh             # Запуск ISO или образа диска в QEMU/KVM (--gpu virgl|venus|soft)
+│   ├── verify-clean-user.sh  # Проверка чистого пользователя без ~/dotfiles (conchy-doctor)
 │   ├── run-nested.sh         # Запуск композитора во вложенном окне (бинарники из ../conchy-*)
 │   └── nested-config.kdl     # Конфигурация для вложенного тестирования (Mod = Alt)
 └── docs/
     ├── ARCHITECTURE.md       # Архитектура окружения и компонентов
+    ├── DELIVERY.md           # Четырёхслойная модель доставки изменений (rolling)
     ├── RESEARCH.md           # Сравнительный анализ форков Niri и решений проблем
+    ├── SOFTWARE_RENDERING.md # Работа на llvmpipe/lavapipe и профили QEMU
     └── roadmap.html          # Интерактивная дорожная карта проекта
 ```
 
@@ -57,8 +62,11 @@ conchy-os/
 | [**`conchy-shot`**](https://github.com/conchy-os/conchy-shot) | Инструмент скриншотов и аннотаций с единым мультимониторным холстом |
 | [**`conchy-portal`**](https://github.com/conchy-os/conchy-portal) | Собственный Rust-бэкенд `xdg-desktop-portal` (Settings, Screenshot, FileChooser, AppChooser, Access…) |
 | [**`conchy-lock`**](https://github.com/conchy-os/conchy-lock) | Блокировщик экрана `ext-session-lock-v1` на `tiny-skia` + PAM |
+| [**`conchy-greet`**](https://github.com/conchy-os/conchy-greet) | Графический экран входа (`greetd` IPC + PAM + раскладка + Caps Lock) |
+| [**`conchy-idle`**](https://github.com/conchy-os/conchy-idle) | Демон простоя (`ext-idle-notify-v1` + `logind` sleep/lid-switch) |
+| [**`conchy-doctor`**](https://github.com/conchy-os/conchy-doctor) | Диагностика окружения (`--json`, `--bundle` с редактированием секретов) |
 | [**`conchy-vpnx`**](https://github.com/conchy-os/conchy-vpnx) | VPN-клиент и D-Bus демон на базе `mihomo` |
-| [**`conchy-packages`**](https://github.com/conchy-os/conchy-packages) | Репозиторий пакетов: шаблоны `xbps-src` для Void Linux и будущие `PKGBUILD` для Arch |
+| [**`conchy-packages`**](https://github.com/conchy-os/conchy-packages) | Репозиторий пакетов: шаблоны `xbps-src` для Void Linux и публикация на GitHub Pages |
 
 ---
 
@@ -79,3 +87,32 @@ conchy-os/
 - `Alt + H / L` (или `Alt + Left / Right`) — горизонтальный скроллинг колонок
 - `Alt + Tab` / `Alt + O` — режим обзора (`Overview`)
 - `Alt + Shift + E` — закрыть вложенный сеанс
+
+---
+
+## 💿 Сборка и запуск Live-ISO в QEMU (`run-vm.sh`)
+
+### Быстрый запуск скачанного ISO в QEMU
+
+```bash
+# С 3D-ускорением OpenGL (virgl, режим по умолчанию):
+./scripts/run-vm.sh ./out/conchy-YYYY.MM.DD-x86_64.iso --gpu virgl
+
+# Без GPU-ускорения (программный llvmpipe + Lavapipe, см. docs/SOFTWARE_RENDERING.md):
+./scripts/run-vm.sh ./out/conchy-YYYY.MM.DD-x86_64.iso --gpu soft
+
+# Legacy BIOS вместо UEFI (OVMF) + запись serial-консоли:
+./scripts/run-vm.sh ./out/conchy-YYYY.MM.DD-x86_64.iso --bios --gpu soft --serial /tmp/conchy-vm.log
+```
+
+По умолчанию `run-vm.sh` загружается через UEFI (`OVMF`), выделяет `4G` ОЗУ и `4` vCPU, подключает временный CoW-диск поверх `qcow2` (сброс изменений без потери базового диска; для несохраняемого live-теста используйте `--no-disk`). Для Vulkan-ускорения поддерживается `--gpu venus` при наличии поддержки в QEMU и драйвере хоста.
+
+Учётные записи live-образа: `conchy` (пароль `voidlinux`, автовход в сессию; `sudo` без пароля) и `root` (`voidlinux`). Для проверки чистого пользователя внутри ВМ доступна команда `conchy-verify-clean-user`.
+
+### Локальная сборка Live-ISO (через Void Docker)
+
+```bash
+./scripts/build-iso.sh --docker
+```
+
+Скрипт собирает гибридный UEFI + BIOS образ `out/conchy-YYYY.MM.DD-x86_64.iso` и файл `.sha256` на базе `void-mklive`. Для сборки из локального подписанного `binpkgs/` передайте `--repo <dir> --key <pubkey.plist>`.

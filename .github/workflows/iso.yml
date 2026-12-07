@@ -1,0 +1,72 @@
+name: Nightly ISO build
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      repo_url:
+        description: Override XBPS package repository URL
+        type: string
+        default: "https://conchy-os.github.io/conchy-packages/x86_64"
+
+permissions:
+  contents: write
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout conchy-os
+        uses: actions/checkout@v4
+
+      - name: Fetch XBPS repository public key
+        run: |
+          mkdir -p .cache/keys
+          curl -fsSL \
+            "https://conchy-os.github.io/conchy-packages/keys/fa:cb:fa:60:8a:f7:1a:41:91:e1:98:d2:cc:ec:a9:ef.plist" \
+            -o ".cache/keys/fa:cb:fa:60:8a:f7:1a:41:91:e1:98:d2:cc:ec:a9:ef.plist"
+
+      - name: Build live ISO inside Void Linux container
+        env:
+          REPO_URL: ${{ inputs.repo_url || 'https://conchy-os.github.io/conchy-packages/x86_64' }}
+          ISO_DATE: ${{ github.run_id }}
+        run: |
+          TODAY="$(date -u +%Y.%m.%d)"
+          ./scripts/build-iso.sh \
+            --docker \
+            --date "${TODAY}" \
+            --repo "${REPO_URL}" \
+            --key ".cache/keys/fa:cb:fa:60:8a:f7:1a:41:91:e1:98:d2:cc:ec:a9:ef.plist"
+
+      - name: Publish ISO and SHA256 to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TODAY="$(date -u +%Y.%m.%d)"
+          TAG="nightly-${TODAY}"
+          ISO_FILE="out/conchy-${TODAY}-x86_64.iso"
+          SHA_FILE="${ISO_FILE}.sha256"
+          if [ ! -f "${ISO_FILE}" ] || [ ! -f "${SHA_FILE}" ]; then
+            echo "Expected ISO artifacts missing in out/" >&2
+            ls -la out/ || true
+            exit 1
+          fi
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ISO_FILE}" "${SHA_FILE}" --clobber
+          else
+            gh release create "${TAG}" "${ISO_FILE}" "${SHA_FILE}" \
+              --title "Conchy OS Nightly (${TODAY})" \
+              --notes "Automated nightly live ISO built via void-mklive from conchy-packages." \
+              --prerelease
+          fi
+
+      - name: Upload ISO build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: conchy-iso-${{ github.run_number }}
+          path: |
+            out/*.iso
+            out/*.iso.sha256
+          retention-days: 7
