@@ -11,6 +11,9 @@ set -euo pipefail
 
 GPU="virgl"
 FIRMWARE="uefi"
+SECURE_BOOT=false
+OVMF_VARS_PATH=""
+TPM_SOCK=""
 RAM="4G"
 CPUS="4"
 DISK=""
@@ -32,6 +35,9 @@ usage() {
   --iso PATH            Путь к live ISO (можно передать позиционным аргументом)
   --gpu MODE            Режим GPU: virgl | venus | soft (по умолчанию: virgl)
   --uefi                Загрузка через UEFI OVMF (по умолчанию)
+  --secure-boot         Использовать OVMF Secure Boot (SMM + pflash secure)
+  --ovmf-vars PATH      Постоянный файл NVRAM OVMF_VARS (сохраняет ключи Secure Boot)
+  --tpm-sock PATH       Подключить эмулятор TPM 2.0 (swtpm UNIX-сокет)
   --bios                Загрузка через Legacy BIOS (SeaBIOS)
   --ram SIZE            Объём ОЗУ (по умолчанию: 4G)
   --cpus N              Число vCPU (по умолчанию: 4)
@@ -60,6 +66,19 @@ while [[ $# -gt 0 ]]; do
         --uefi)
             FIRMWARE="uefi"
             shift
+            ;;
+        --secure-boot)
+            FIRMWARE="uefi"
+            SECURE_BOOT=true
+            shift
+            ;;
+        --ovmf-vars)
+            OVMF_VARS_PATH="${2:?требуется путь к OVMF_VARS}"
+            shift 2
+            ;;
+        --tpm-sock)
+            TPM_SOCK="${2:?требуется путь к swtpm UNIX-сокету}"
+            shift 2
             ;;
         --bios)
             FIRMWARE="bios"
@@ -153,13 +172,23 @@ cleanup() {
 trap cleanup EXIT
 
 find_ovmf_pair() {
-    local pairs=(
-        "/usr/share/edk2/x64/OVMF_CODE.4m.fd:/usr/share/edk2/x64/OVMF_VARS.4m.fd"
-        "/usr/share/edk2/x64/OVMF_CODE.fd:/usr/share/edk2/x64/OVMF_VARS.fd"
-        "/usr/share/OVMF/x64/OVMF_CODE.4m.fd:/usr/share/OVMF/x64/OVMF_VARS.4m.fd"
-        "/usr/share/OVMF/OVMF_CODE.fd:/usr/share/OVMF/OVMF_VARS.fd"
-        "/usr/share/edk2-ovmf/x64/OVMF_CODE.fd:/usr/share/edk2-ovmf/x64/OVMF_VARS.fd"
-    )
+    local pairs=()
+    if [[ "$SECURE_BOOT" == true ]]; then
+        pairs=(
+            "/usr/share/edk2/x64/OVMF_CODE.secboot.4m.fd:/usr/share/edk2/x64/OVMF_VARS.4m.fd"
+            "/usr/share/OVMF/x64/OVMF_CODE.secboot.4m.fd:/usr/share/OVMF/x64/OVMF_VARS.4m.fd"
+            "/usr/share/OVMF/OVMF_CODE_4M.secboot.fd:/usr/share/OVMF/OVMF_VARS_4M.fd"
+            "/usr/share/edk2-ovmf/x64/OVMF_CODE.secboot.fd:/usr/share/edk2-ovmf/x64/OVMF_VARS.fd"
+        )
+    else
+        pairs=(
+            "/usr/share/edk2/x64/OVMF_CODE.4m.fd:/usr/share/edk2/x64/OVMF_VARS.4m.fd"
+            "/usr/share/edk2/x64/OVMF_CODE.fd:/usr/share/edk2/x64/OVMF_VARS.fd"
+            "/usr/share/OVMF/x64/OVMF_CODE.4m.fd:/usr/share/OVMF/x64/OVMF_VARS.4m.fd"
+            "/usr/share/OVMF/OVMF_CODE.fd:/usr/share/OVMF/OVMF_VARS.fd"
+            "/usr/share/edk2-ovmf/x64/OVMF_CODE.fd:/usr/share/edk2-ovmf/x64/OVMF_VARS.fd"
+        )
+    fi
     local p code vars
     for p in "${pairs[@]}"; do
         code="${p%%:*}"
@@ -184,10 +213,14 @@ QEMU_ARGS=(
     -device virtio-net-pci,netdev=net0
 )
 
+MACHINE_OPTS="q35"
+if [[ "$SECURE_BOOT" == true ]]; then
+    MACHINE_OPTS="q35,smm=on"
+fi
 if [[ "$NO_KVM" == false && -r /dev/kvm && -w /dev/kvm ]]; then
-    QEMU_ARGS+=(-machine "q35,accel=kvm" -cpu host)
+    QEMU_ARGS+=(-machine "${MACHINE_OPTS},accel=kvm" -cpu host)
 else
-    QEMU_ARGS+=(-machine "q35,accel=tcg" -cpu max)
+    QEMU_ARGS+=(-machine "${MACHINE_OPTS},accel=tcg" -cpu max)
 fi
 
 if [[ "$FIRMWARE" == "uefi" ]]; then
@@ -197,11 +230,30 @@ if [[ "$FIRMWARE" == "uefi" ]]; then
     fi
     OVMF_CODE="${OVMF_PAIR[0]}"
     OVMF_VARS_SRC="${OVMF_PAIR[1]}"
-    OVMF_VARS_COPY="$TMP_DIR/OVMF_VARS.fd"
-    cp "$OVMF_VARS_SRC" "$OVMF_VARS_COPY"
+    if [[ -n "$OVMF_VARS_PATH" ]]; then
+        if [[ ! -f "$OVMF_VARS_PATH" ]]; then
+            mkdir -p "$(dirname "$OVMF_VARS_PATH")"
+            cp "$OVMF_VARS_SRC" "$OVMF_VARS_PATH"
+        fi
+        OVMF_VARS_USE="$OVMF_VARS_PATH"
+    else
+        OVMF_VARS_USE="$TMP_DIR/OVMF_VARS.fd"
+        cp "$OVMF_VARS_SRC" "$OVMF_VARS_USE"
+    fi
+    if [[ "$SECURE_BOOT" == true ]]; then
+        QEMU_ARGS+=(-global driver=cfi.pflash01,property=secure,value=on)
+    fi
     QEMU_ARGS+=(
         -drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE"
-        -drive "if=pflash,format=raw,file=$OVMF_VARS_COPY"
+        -drive "if=pflash,format=raw,file=$OVMF_VARS_USE"
+    )
+fi
+
+if [[ -n "$TPM_SOCK" ]]; then
+    QEMU_ARGS+=(
+        -chardev "socket,id=chrtpm,path=$TPM_SOCK"
+        -tpmdev "emulator,id=tpm0,chardev=chrtpm"
+        -device "tpm-tis,tpmdev=tpm0"
     )
 fi
 

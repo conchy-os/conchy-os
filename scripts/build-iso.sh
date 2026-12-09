@@ -71,6 +71,7 @@ if [[ -z "$OUTPUT_ISO" ]]; then
     OUTPUT_ISO="$OUTPUT_DIR/conchy-${DATE_STAMP}-${ARCH}.iso"
 fi
 mkdir -p "$(dirname "$OUTPUT_ISO")" "$CACHE_DIR" "$(dirname "$MKLIVE_DIR")"
+OUTPUT_ISO="$(realpath -m "$OUTPUT_ISO")"
 
 if [[ -d "$CONCHY_REPO" ]]; then
     CONCHY_REPO="$(realpath "$CONCHY_REPO")"
@@ -345,6 +346,8 @@ LIVE_PKGS=(
     efibootmgr
     dialog
     cryptsetup
+    tpm2-tools
+    sbctl
     lvm2
     mdadm
     dosfstools
@@ -368,6 +371,11 @@ KERNEL_CMDLINE="live.user=conchy live.shell=/bin/bash console=tty0 console=ttyS0
 
 MKLIVE_ARGS=(
     -a "$ARCH"
+)
+if [[ -n "$EMBED_REPO" && -d "$EMBED_REPO" ]]; then
+    MKLIVE_ARGS+=(-r "$EMBED_REPO")
+fi
+MKLIVE_ARGS+=(
     -r "$CONCHY_REPO"
     -r "$VOID_REPO"
     -c "$CACHE_DIR"
