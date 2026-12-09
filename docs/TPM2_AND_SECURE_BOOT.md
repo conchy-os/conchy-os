@@ -121,3 +121,12 @@ sudo conchy-system tpm wipe --device /dev/nvme0n1p2
 1. Установка из Live ISO с LUKS2 + Secure Boot (`sbctl enroll-keys --microsoft` + `limine enroll-config` + `sbctl sign`).
 2. Загрузка #1 с диска под активным Secure Boot (`SecureBoot=1`, `SetupMode=0`) и привязка TPM2+PIN к PCR 7.
 3. Загрузка #2 под активным Secure Boot: отказ на неверный PIN (`000000`) → успешная разблокировка `cryptroot` по верному PIN (`123456`) через `90conchy-tpm2`.
+
+---
+
+## 6. Совместимость Live ISO с Ventoy и Secure Boot
+
+В [`scripts/build-iso.sh`](../scripts/build-iso.sh) автоматически применяются два патча к `void-mklive` перед сборкой ISO:
+1. **`grub-mkstandalone --disable-shim-lock`**: отключает требование UEFI-протокола `shim_lock` в GRUB 2.12 внутри `efiboot.img`. Это устраняет ошибку `error: shim_lock protocol not found / error: you need to load the kernel first` при загрузке Live ISO через Ventoy с включённым Secure Boot (после регистрации ключа Ventoy MOK).
+2. **Адаптация `grub/grub.cfg` под Ventoy GRUB2 mode**: пропуск `insmod usbms`/`usb_keyboard` при наличии `$ventoy_version` и fallback `voidlive="${root}"`.
+

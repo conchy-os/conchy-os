@@ -140,6 +140,42 @@ if [[ ! -d "$MKLIVE_DIR/.git" ]]; then
     git clone --depth=1 https://github.com/void-linux/void-mklive.git "$MKLIVE_DIR"
 fi
 
+# Патч void-mklive для совместимости с Ventoy + Secure Boot (GRUB 2.12):
+# 1) --disable-shim-lock убирает ошибку "shim_lock protocol not found / you need to load the kernel first"
+#    при запуске Live ISO через Ventoy с включённым Secure Boot (MOK Ventoy).
+# 2) grub/grub.cfg адаптирован под Ventoy GRUB2 mode (без падения на usbms/usb_keyboard и с fallback на $root).
+if [[ -f "$MKLIVE_DIR/mklive.sh" ]] && ! grep -q -- '--disable-shim-lock' "$MKLIVE_DIR/mklive.sh"; then
+    sed -i 's|--format="${GRUB_ARCH}-efi" \\|--format="${GRUB_ARCH}-efi" \\\n\t\t\t --disable-shim-lock \\|' "$MKLIVE_DIR/mklive.sh"
+fi
+if [[ -f "$MKLIVE_DIR/grub/grub.cfg" ]] && ! grep -q 'ventoy_version' "$MKLIVE_DIR/grub/grub.cfg"; then
+    cat > "$MKLIVE_DIR/grub/grub.cfg" <<'GRUBEOF'
+if [ -z "$ventoy_version" ]; then
+    insmod usbms
+    insmod usb_keyboard
+fi
+insmod part_gpt
+insmod part_msdos
+insmod fat
+insmod iso9660
+insmod udf
+insmod ext2
+insmod reiserfs
+insmod ntfs
+insmod hfsplus
+insmod linux
+insmod chain
+if [ -n "$ventoy_version" ] && [ -e "(${root})/boot/grub/grub_void.cfg" ]; then
+    set voidlive="${root}"
+else
+    search --file --no-floppy --set=voidlive "/boot/grub/grub_void.cfg"
+    if [ -z "${voidlive}" ]; then
+        set voidlive="${root}"
+    fi
+fi
+source "(${voidlive})/boot/grub/grub_void.cfg"
+GRUBEOF
+fi
+
 OVERLAY_DIR="$(mktemp -d "${TMPDIR:-/tmp}/conchy-iso-overlay.XXXXXX")"
 POST_SCRIPT="$(mktemp "${TMPDIR:-/tmp}/conchy-iso-post.XXXXXX.sh")"
 cleanup() {
