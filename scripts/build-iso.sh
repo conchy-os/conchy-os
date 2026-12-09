@@ -25,6 +25,7 @@ VOID_REPO="${VOID_REPO:-https://repo-default.voidlinux.org/current}"
 MKLIVE_DIR="${MKLIVE_DIR:-$CONCHY_OS_DIR/.cache/void-mklive}"
 CACHE_DIR="${CACHE_DIR:-$CONCHY_OS_DIR/.cache/xbps-cache-$ARCH}"
 KEY_PLIST="${KEY_PLIST:-}"
+EMBED_REPO="${EMBED_REPO:-}"
 USE_DOCKER=false
 KEEP_BUILDDIR=false
 
@@ -34,6 +35,7 @@ usage() {
 
 Опции:
   --repo URL_ИЛИ_ПУТЬ   Репозиторий xbps с пакетами Conchy OS (по умолчанию GH Pages)
+  --embed-repo DIR      Встроить локальный xbps-репозиторий в /var/cache/conchy-repo внутри ISO
   --void-repo URL       Основной репозиторий Void Linux
   --key PATH            Публичный .plist ключ репозитория Conchy OS (для /var/db/xbps/keys)
   --output PATH         Путь к итоговому ISO (по умолчанию out/conchy-YYYY.MM.DD-x86_64.iso)
@@ -50,6 +52,7 @@ EOF
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --repo) CONCHY_REPO="${2:?требуется URL или путь}"; shift 2 ;;
+        --embed-repo) EMBED_REPO="${2:?требуется путь к каталогу репозитория}"; shift 2 ;;
         --void-repo) VOID_REPO="${2:?требуется URL}"; shift 2 ;;
         --key) KEY_PLIST="${2:?требуется путь к ключу}"; shift 2 ;;
         --output) OUTPUT_ISO="${2:?требуется путь к ISO}"; shift 2 ;;
@@ -75,6 +78,9 @@ fi
 if [[ -n "$KEY_PLIST" ]]; then
     KEY_PLIST="$(realpath "$KEY_PLIST")"
 fi
+if [[ -n "$EMBED_REPO" ]]; then
+    EMBED_REPO="$(realpath "$EMBED_REPO")"
+fi
 
 if [[ "$USE_DOCKER" == true ]]; then
     if ! command -v docker >/dev/null 2>&1; then
@@ -90,6 +96,7 @@ if [[ "$USE_DOCKER" == true ]]; then
         --date "$DATE_STAMP"
         --repo "$CONCHY_REPO"
     )
+    [[ -n "$EMBED_REPO" ]] && INNER_ARGS+=(--embed-repo "$EMBED_REPO")
     [[ -n "$KEY_PLIST" ]] && INNER_ARGS+=(--key "$KEY_PLIST")
     [[ "$KEEP_BUILDDIR" == true ]] && INNER_ARGS+=(--keep)
 
@@ -155,14 +162,102 @@ Type=Application
 Name=Install Conchy
 GenericName=OS Installer
 Comment=Install Conchy OS onto local disk
-Exec=alacritty -e sudo void-installer
+Exec=alacritty -e sudo conchy-install
 Icon=system-software-install
 Categories=System;
 Keywords=install;installer;conchy;void;
 EOF
 
-# 2. Автовход live-пользователя `conchy` через greetd initial_session
-install -d "$OVERLAY_DIR/etc/greetd"
+# Зонд готовности live-сессии: публикует `conchy: session ready` и результат
+# `conchy-doctor --json` на последовательный порт /dev/ttyS0 (только при live.user=).
+install -d "$OVERLAY_DIR/usr/libexec"
+cat > "$OVERLAY_DIR/usr/libexec/conchy-live-probe" <<'EOF'
+#!/usr/bin/env bash
+set -u
+if ! grep -q 'live\.user=' /proc/cmdline 2>/dev/null; then
+    exit 0
+fi
+
+TTY="/dev/ttyS0"
+[ -w "$TTY" ] || TTY="/dev/console"
+
+for _ in $(seq 1 90); do
+    uid="$(id -u conchy 2>/dev/null || echo 1000)"
+    rt="/run/user/${uid}"
+    if pgrep -u conchy conchy-wm >/dev/null 2>&1 \
+        && pgrep -u conchy conchy-shell >/dev/null 2>&1 \
+        && ls "${rt}"/wayland-* >/dev/null 2>&1; then
+        sleep 2
+        doc_out="$(mktemp)"
+        # Берём окружение живой сессии у conchy-shell, чтобы conchy-doctor видел
+        # те же Wayland/D-Bus переменные, что и пользовательские процессы.
+        env_args=()
+        shell_pid="$(pgrep -u conchy conchy-shell | head -n1)"
+        if [ -n "$shell_pid" ] && [ -r "/proc/${shell_pid}/environ" ]; then
+            while IFS= read -r -d '' kv; do
+                case "${kv%%=*}" in
+                    HOME|USER|LOGNAME|PATH|SHELL|LANG|LANGUAGE|TERM|TZ|XDG_*|WAYLAND_DISPLAY|DISPLAY|DBUS_SESSION_BUS_ADDRESS)
+                        env_args+=("$kv") ;;
+                esac
+            done < "/proc/${shell_pid}/environ"
+        fi
+        env_args+=("HOME=/home/conchy" "USER=conchy" "LOGNAME=conchy" "XDG_RUNTIME_DIR=${rt}")
+        for wl in "${rt}"/wayland-*; do
+            [ -S "$wl" ] && env_args+=("WAYLAND_DISPLAY=${wl##*/}") && break
+        done
+        [ -S "${rt}/bus" ] && env_args+=("DBUS_SESSION_BUS_ADDRESS=unix:path=${rt}/bus")
+        env_args+=("PATH=/usr/local/bin:/usr/bin:/bin")
+        set +e
+        su -s /bin/sh -c 'exec "$@"' -- conchy sh env -i "${env_args[@]}" conchy-doctor --json >"$doc_out" 2>&1
+        doc_rc=$?
+        set -e
+        {
+            echo ""
+            echo "conchy: session ready"
+            echo "CONCHY_DOCTOR_EXIT=${doc_rc}"
+            echo "CONCHY_DOCTOR_JSON_BEGIN"
+            cat "$doc_out"
+            echo ""
+            echo "CONCHY_DOCTOR_JSON_END"
+        } > "$TTY" 2>/dev/null || true
+        printf '%s\n' "ready:${doc_rc}" > /run/conchy-smoke.status
+        rm -f "$doc_out"
+        break
+    fi
+    sleep 1
+done
+
+# Необязательный автоматический сценарий проверки, если подключён диск/ISO с меткой CONCHY_ANSWERS.
+if [ -b /dev/disk/by-label/CONCHY_ANSWERS ]; then
+    mkdir -p /run/conchy-answers
+    if mount -o ro /dev/disk/by-label/CONCHY_ANSWERS /run/conchy-answers 2>/dev/null; then
+        if [ -x /run/conchy-answers/run.sh ]; then
+            {
+                echo "CONCHY_AUTO_BEGIN"
+                bash /run/conchy-answers/run.sh 2>&1
+                echo "CONCHY_AUTO_EXIT=$?"
+            } > "$TTY" 2>&1 || true
+        fi
+        umount /run/conchy-answers 2>/dev/null || true
+    fi
+fi
+EOF
+chmod 0755 "$OVERLAY_DIR/usr/libexec/conchy-live-probe"
+
+if [[ -n "$EMBED_REPO" && -d "$EMBED_REPO" ]]; then
+    install -d "$OVERLAY_DIR/var/cache/conchy-repo"
+    cp -a "$EMBED_REPO"/*.xbps* "$OVERLAY_DIR/var/cache/conchy-repo/" 2>/dev/null || true
+    cp -a "$EMBED_REPO"/*-repodata "$OVERLAY_DIR/var/cache/conchy-repo/" 2>/dev/null || true
+fi
+
+# 2. Автовход live-пользователя `conchy` через greetd initial_session + KDL override для conchy-system
+install -d "$OVERLAY_DIR/etc/greetd" "$OVERLAY_DIR/etc/conchy/system.d"
+cat > "$OVERLAY_DIR/etc/conchy/system.d/99-live-autologin.kdl" <<'EOF'
+greetd {
+    initial-command "conchy-session"
+    initial-user "conchy"
+}
+EOF
 cat > "$OVERLAY_DIR/etc/greetd/config.toml" <<'EOF'
 [terminal]
 vt = 7
@@ -220,11 +315,34 @@ fi
 if [[ -x "$ROOTFS/usr/bin/dconf" ]]; then
     chroot "$ROOTFS" /usr/bin/dconf update || true
 fi
+
+# Применяем декларативное состояние conchy-system внутри rootfs
+if [[ -x "$ROOTFS/usr/bin/conchy-system" ]]; then
+    "$ROOTFS/usr/bin/conchy-system" --root "$ROOTFS" --no-live-commands apply || true
+    "$ROOTFS/usr/bin/conchy-system" --root "$ROOTFS" --no-live-commands migrate || true
+fi
+
+# Запускаем фоновый зонд live-сессии на стадии rc.local (только на Live ISO)
+if [[ -x "$ROOTFS/usr/libexec/conchy-live-probe" ]]; then
+    cat >> "$ROOTFS/etc/rc.local" <<'RCEOF'
+if grep -q 'live\.user=' /proc/cmdline 2>/dev/null && [ -x /usr/libexec/conchy-live-probe ]; then
+    /usr/libexec/conchy-live-probe >/run/conchy-live-probe.log 2>&1 &
+fi
+RCEOF
+    chmod 0755 "$ROOTFS/etc/rc.local"
+fi
 EOF
 chmod +x "$POST_SCRIPT"
 
 LIVE_PKGS=(
     conchy-desktop
+    conchy-install
+    limine
+    snapper
+    snooze
+    gptfdisk
+    parted
+    efibootmgr
     dialog
     cryptsetup
     lvm2

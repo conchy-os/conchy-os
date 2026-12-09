@@ -1,0 +1,73 @@
+name: Live ISO Smoke Test
+
+on:
+  workflow_run:
+    workflows: ["Nightly ISO build"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      repo_url:
+        description: Override XBPS package repository URL
+        type: string
+        default: "https://conchy-os.github.io/conchy-packages/x86_64"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build-iso.sh"
+      - "scripts/smoke-test-vm.sh"
+      - "scripts/run-vm.sh"
+      - ".github/workflows/smoke.yml"
+
+jobs:
+  smoke-iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout conchy-os
+        uses: actions/checkout@v4
+
+      - name: Install host QEMU and OVMF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf python3
+
+      - name: Fetch XBPS repository public key
+        run: |
+          mkdir -p .cache/keys
+          curl -fsSL \
+            "https://conchy-os.github.io/conchy-packages/keys/fa:cb:fa:60:8a:f7:1a:41:91:e1:98:d2:cc:ec:a9:ef.plist" \
+            -o ".cache/keys/fa:cb:fa:60:8a:f7:1a:41:91:e1:98:d2:cc:ec:a9:ef.plist"
+
+      - name: Build live ISO in Void Linux container
+        env:
+          REPO_URL: ${{ inputs.repo_url || 'https://conchy-os.github.io/conchy-packages/x86_64' }}
+        run: |
+          TODAY="$(date -u +%Y.%m.%d)"
+          ./scripts/build-iso.sh \
+            --docker \
+            --date "${TODAY}" \
+            --repo "${REPO_URL}" \
+            --key ".cache/keys/fa:cb:fa:60:8a:f7:1a:41:91:e1:98:d2:cc:ec:a9:ef.plist" \
+            --output "out/conchy-smoke.iso"
+
+      - name: Run headless QEMU boot smoke test
+        run: |
+          NO_KVM_FLAG=""
+          if [ ! -w /dev/kvm ]; then
+            NO_KVM_FLAG="--no-kvm"
+          fi
+          ./scripts/smoke-test-vm.sh \
+            --gpu soft \
+            --uefi \
+            --timeout 240 \
+            ${NO_KVM_FLAG} \
+            --out "out/smoke-report" \
+            "out/conchy-smoke.iso"
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conchy-smoke-${{ github.run_number }}
+          path: out/smoke-report
+          retention-days: 7

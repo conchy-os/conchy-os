@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07",
+ "updated": "2026-12-09",
  "milestones": [
   {
    "id": "M1",
@@ -381,7 +381,7 @@
        "title": "conchy-system: применение системного состояния",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-system"
        ],
@@ -406,7 +406,7 @@
        "title": "Миграции с журналом",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-system",
         "conchy-session"
@@ -429,7 +429,7 @@
        "title": "Тест сходимости: свежая установка равна обновлённой",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-os"
        ],
@@ -590,7 +590,7 @@
        "title": "conchy-dev: собрать своё, поставить, откатить",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-dev"
        ],
@@ -761,7 +761,7 @@
        "title": "Диагностика сна: conchy-doctor sleep",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-doctor"
        ],
@@ -785,7 +785,7 @@
        "title": "Мастер настройки сна",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-doctor",
         "новый: conchy-system"
@@ -810,7 +810,7 @@
        "title": "Гибернация на btrfs и сон с переходом в гибернацию",
        "priority": "P1",
        "milestone": "M2",
-       "status": "research",
+       "status": "done",
        "repos": [
         "новый: conchy-install",
         "новый: conchy-system",
@@ -1136,7 +1136,7 @@
        "title": "Смоук-тест ISO в CI",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-os"
        ],
@@ -1166,7 +1166,7 @@
        "title": "conchy-install: TUI-установщик",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-install"
        ],
@@ -1246,7 +1246,7 @@
        "title": "Разметка btrfs и snapper по умолчанию",
        "priority": "P0",
        "milestone": "M2",
-       "status": "research",
+       "status": "done",
        "repos": [
         "новый: conchy-install",
         "новый: conchy-system"
@@ -1269,7 +1269,7 @@
        "title": "Снимки до и после обновления",
        "priority": "P0",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-pkg"
        ],
@@ -1292,7 +1292,7 @@
        "title": "Загрузка из снимка через Limine",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-snap-boot"
        ],
@@ -1316,7 +1316,7 @@
        "title": "Модуль ;snap в шелле",
        "priority": "P0",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-shell",
         "новый: conchy-pkg"
@@ -1347,7 +1347,7 @@
        "title": "Крейт conchy-pkg: модули пакетных менеджеров",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-pkg"
        ],
@@ -1367,7 +1367,7 @@
        "title": "Привилегированный помощник через polkit",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-pkg"
        ],
@@ -1389,7 +1389,7 @@
        "title": "CLI conchy-update",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-pkg"
        ],
@@ -1412,7 +1412,7 @@
        "title": "Модуль ;upd и индикатор в панели",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-shell"
        ],
@@ -1468,7 +1468,7 @@
        "title": "Своё сохранение и восстановление раскладки",
        "priority": "P1",
        "milestone": "M2",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-wm",
         "conchy-shell",

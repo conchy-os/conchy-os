@@ -1,0 +1,40 @@
+name: Convergence Check (Fresh vs Upgraded)
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+    inputs:
+      repo_url:
+        description: Conchy XBPS repository URL
+        type: string
+        default: "https://conchy-os.github.io/conchy-packages/x86_64"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/verify-convergence.sh"
+      - ".github/workflows/convergence.yml"
+
+jobs:
+  convergence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout conchy-os
+        uses: actions/checkout@v4
+
+      - name: Fetch Conchy XBPS repository public key
+        run: |
+          mkdir -p .cache/keys
+          curl -fsSL \
+            "https://conchy-os.github.io/conchy-packages/keys/fa:cb:fa:60:8a:f7:1a:41:91:e1:98:d2:cc:ec:a9:ef.plist" \
+            -o ".cache/keys/fa:cb:fa:60:8a:f7:1a:41:91:e1:98:d2:cc:ec:a9:ef.plist"
+
+      - name: Verify fresh install vs upgraded install convergence
+        env:
+          REPO_URL: ${{ inputs.repo_url || 'https://conchy-os.github.io/conchy-packages/x86_64' }}
+        run: |
+          ./scripts/verify-convergence.sh \
+            --simulate-docker \
+            --repo "${REPO_URL}" \
+            --key ".cache/keys/fa:cb:fa:60:8a:f7:1a:41:91:e1:98:d2:cc:ec:a9:ef.plist"
