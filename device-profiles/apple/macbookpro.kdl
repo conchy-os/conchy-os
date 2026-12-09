@@ -1,0 +1,11 @@
+// Device profile for Apple MacBook Pro (bcm5974 multitouch trackpad & hid_apple)
+device-match vendor="Apple Inc." product="MacBookPro"
+
+// Prefer S3 deep sleep when supported by firmware
+kernel-param "mem_sleep_default" value="deep"
+
+// Function keys behave as standard F1-F12 by default without holding Fn
+modprobe "90-conchy-macbook-hid-apple" line="options hid_apple fnmode=2"
+
+// Tune bcm5974 trackpad pressure thresholds for reliable palm rejection and light taps
+udev-rule "90-conchy-macbook-bcm5974" rule="ACTION==\"add|change\", SUBSYSTEM==\"input\", ATTRS{name}==\"*bcm5974*\", ENV{LIBINPUT_ATTR_PRESSURE_RANGE}=\"10:8\""

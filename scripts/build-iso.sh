@@ -357,11 +357,13 @@ LIVE_PKGS=(
     sudo
     chrony
     python3
+    qemu-ga
+    spice-vdagent
 )
 
 # В Void Linux elogind запускается через D-Bus-активацию; отдельный runit-сервис elogind
 # вызывает цикл перезапуска "elogind is already running" (как и в void-mklive/mkiso.sh).
-LIVE_SERVICES="dbus polkitd seatd greetd NetworkManager chronyd"
+LIVE_SERVICES="dbus polkitd seatd greetd NetworkManager chronyd qemu-ga spice-vdagentd"
 KERNEL_CMDLINE="live.user=conchy live.shell=/bin/bash console=tty0 console=ttyS0,115200"
 
 MKLIVE_ARGS=(

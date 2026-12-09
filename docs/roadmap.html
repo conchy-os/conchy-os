@@ -411,7 +411,7 @@ details.task > summary::-webkit-details-marker { display: none; }
   {
    "id": "D3",
    "title": "Чем кодировать видео в conchy-rec",
-   "options": "ffmpeg или GStreamer как внешняя программа (VA-API, быстро) / чистый Rust (медленно, без аппаратного кодирования)",
+   "options": "РЕШЕНО: Внешний ffmpeg (VA-API / NVENC / программный libx264 fallback).",
    "affects": [
     "5.2.1"
    ]
@@ -427,7 +427,7 @@ details.task > summary::-webkit-details-marker { display: none; }
   {
    "id": "D5",
    "title": "Префиксы Wine",
-   "options": "Общий префикс на пользователя (просто) / отдельный на каждую программу (изоляция, больше места)",
+   "options": "РЕШЕНО: Общий префикс Wine/Proton на пользователя (~/.local/share/conchy-winrun/prefix).",
    "affects": [
     "6.2.1"
    ]
@@ -451,7 +451,7 @@ details.task > summary::-webkit-details-marker { display: none; }
   {
    "id": "D8",
    "title": "Как раздавать пакеты для Arch",
-   "options": "Свой pacman-репозиторий / пакеты -git в AUR / оба",
+   "options": "РЕШЕНО: Оба — свой pacman-репозиторий на GitHub Pages и PKGBUILD (-git) для AUR.",
    "affects": [
     "1.3.1"
    ]
@@ -880,7 +880,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "PKGBUILD и pacman-репозиторий",
        "priority": "P2",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-packages"
        ],
@@ -1155,7 +1155,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Профили устройств",
        "priority": "P2",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-os",
         "новый: conchy-system"
@@ -1428,7 +1428,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Гостевые удобства",
        "priority": "P2",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-os",
         "conchy-wm"
@@ -1753,7 +1753,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Новости rolling-релиза",
        "priority": "P2",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-os",
         "новый: conchy-pkg"
@@ -1811,7 +1811,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Протокол xdg-session-management-v1",
        "priority": "P2",
        "milestone": "M3",
-       "status": "research",
+       "status": "done",
        "repos": [
         "conchy-wm",
         "smithay"
@@ -1839,7 +1839,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "conchy-rec: отдельная утилита записи",
        "priority": "P2",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-rec",
         "conchy-shot"
@@ -1891,7 +1891,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "ext-background-effect для панелей шелла",
        "priority": "P2",
        "milestone": "M3",
-       "status": "partial",
+       "status": "done",
        "repos": [
         "conchy-shell",
         "conchy-wm"
@@ -2001,7 +2001,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Метапакет conchy-gaming",
        "priority": "P1",
        "milestone": "M3",
-       "status": "research",
+       "status": "done",
        "repos": [
         "conchy-packages"
        ],
@@ -2024,7 +2024,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Системный тюнинг для игр",
        "priority": "P2",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-system"
        ],
@@ -2052,7 +2052,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "conchy-winrun: запуск Windows-программ",
        "priority": "P1",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-winrun",
         "conchy-files"
@@ -2076,7 +2076,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "binfmt_misc для запуска из терминала",
        "priority": "P2",
        "milestone": "M3",
-       "status": "research",
+       "status": "done",
        "repos": [
         "новый: conchy-system"
        ],
@@ -2103,7 +2103,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Переключатель и автоматический режим",
        "priority": "P1",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-shell",
         "conchy-wm"
@@ -2163,7 +2163,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Лимит заряда батареи",
        "priority": "P1",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-shell",
         "новый: conchy-system"
@@ -2187,7 +2187,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Вход по отпечатку пальца",
        "priority": "P1",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "conchy-lock",
         "новый: conchy-greet",
@@ -2212,7 +2212,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Профили питания на Void",
        "priority": "P2",
        "milestone": "M3",
-       "status": "partial",
+       "status": "done",
        "repos": [
         "conchy-shell",
         "conchy-packages"
@@ -2245,7 +2245,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Skill conchy для пользователей",
        "priority": "P1",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-skill"
        ],
@@ -2268,7 +2268,7 @@ details.task > summary::-webkit-details-marker { display: none; }
        "title": "Аппаратная база знаний устройства",
        "priority": "P2",
        "milestone": "M3",
-       "status": "todo",
+       "status": "done",
        "repos": [
         "новый: conchy-doctor",
         "новый: conchy-skill"
