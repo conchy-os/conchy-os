@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-09",
+ "updated": "2026-12-10",
  "milestones": [
   {
    "id": "M1",
@@ -1187,23 +1187,31 @@
        ]
       },
       {
-       "id": "3.5.2",
-       "title": "Графический установщик",
-       "priority": "P3",
-       "milestone": "later",
-       "status": "todo",
+       "id": "3.5.4",
+       "title": "Единый TUI+Btrfs ISO (офлайн-образ, аппаратная дельта, Just Try)",
+       "priority": "P1",
+       "milestone": "M2",
+       "status": "done",
        "repos": [
-        "новый: conchy-install"
+        "conchy-os",
+        "conchy-install"
        ],
        "depends": [
-        "3.5.1"
+        "3.1.1",
+        "3.5.1",
+        "1.1.5"
        ],
-       "why": "Для людей, которые боятся терминала.",
+       "why": "Отказ от графического установщика и тяжёлой загрузки Live-десктопа ради установки. Один ISO грузится за 2–4 с прямо в TUI (kmscon + conchy-install), ставит предсобранный сжатый Btrfs-образ офлайн за ~20 с с автодетектом железа (Intel/Arc Xe, AMD, NVIDIA, Broadcom, VM, ноутбук) и умеет режим Just Try без дублирования пакетов.",
        "steps": [
-        "Приложение на GPUI поверх conchy-install-core."
+        "Сборка эталонного сжатого Btrfs-образа conchy-root.sfs (@, @home, @snapshots, @var_log, @var_cache, локали en_US + ru_RU, boot-stash) и лёгкого installer.sfs (zstd, kmscon) в build-iso.sh.",
+        "Встроенный офлайн-репозиторий аппаратной дельты /LiveOS/conchy-repo (включая intel-ucode, mesa-vulkan-intel/xe, nvidia-dkms, broadcom-wl-dkms, qemu-ga, conchy-laptop) + SHA256SUMS.",
+        "Потоковая запись Btrfs-образа в conchy-install-core (без пропуска нулевых блоков на LUKS2), btrfstune -f -U, set-default 5, resize max, копирование ядра на ESP и доустановка аппаратной/сетевой дельты.",
+        "Обновление TUI: экран Welcome (Install / Just Try через kexec / Shell + фоновая проверка SHA-256), автодетект железа с подтверждением, опциональный Wi-Fi (nmcli) и живой прогресс установки.",
+        "Режим Just Try через штатный dracut dmsquash-live (rd.live.squashimg=conchy-root.sfs) + наложение /LiveOS/try-overlay в режиме conchy.mode=live и обновление смоук-тестов."
        ],
        "done_when": [
-        "Те же сценарии, что у TUI, проходят в графическом режиме."
+        "Один ISO грузится по умолчанию в TUI за секунды, а в режиме conchy.mode=live (или по кнопке Just Try) — в Live-сессию.",
+        "Офлайн-установка в UEFI VM через conchy-root.sfs проходит без сети, проходит тест сходимости verify-convergence.sh и E2E TPM2+Secure Boot."
        ]
       },
       {

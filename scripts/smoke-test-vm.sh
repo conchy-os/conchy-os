@@ -13,6 +13,7 @@ WORKSPACE_DIR="$(cd "$CONCHY_OS_DIR/.." && pwd)"
 
 ISO_PATH=""
 OUT_DIR=""
+MODE="installer"
 GPU="soft"
 FIRMWARE="uefi"
 TIMEOUT_SECS="${CONCHY_SMOKE_TIMEOUT:-120}"
@@ -28,6 +29,7 @@ usage() {
 
 Опции:
   --out DIR             Каталог для serial.log, boot.png и doctor.json
+  --mode MODE           Режим проверки: installer (по умолчанию, TUI) или live (десктоп)
   --gpu MODE            Режим GPU для run-vm.sh (по умолчанию: soft)
   --bios                Загрузка в Legacy BIOS вместо UEFI OVMF
   --timeout SECS        Таймаут ожидания `conchy: session ready` (по умолчанию: 120)
@@ -42,6 +44,7 @@ EOF
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --out) OUT_DIR="${2:?требуется каталог вывода}"; shift 2 ;;
+        --mode) MODE="${2:?требуется режим (installer|live)}"; shift 2 ;;
         --gpu) GPU="${2:?требуется режим GPU}"; shift 2 ;;
         --bios) FIRMWARE="bios"; shift ;;
         --timeout) TIMEOUT_SECS="${2:?требуется таймаут}"; shift 2 ;;
@@ -83,6 +86,7 @@ if [[ "$USE_DOCKER" == true ]]; then
     fi
     INNER_ARGS=(
         --out "$OUT_DIR"
+        --mode "$MODE"
         --gpu "$GPU"
         --timeout "$TIMEOUT_SECS"
         --ram "$RAM"
@@ -146,16 +150,24 @@ VM_PID=$!
 
 READY_FOUND=false
 DOCTOR_EXIT=""
+EXPECTED_MARKER="conchy: installer ready"
+if [[ "$MODE" == "live" ]]; then
+    EXPECTED_MARKER="conchy: session ready"
+fi
 for _ in $(seq 1 "$TIMEOUT_SECS"); do
     if ! kill -0 "$VM_PID" 2>/dev/null; then
         echo "FAIL: процесс QEMU завершился преждевременно" >&2
         tail -n 60 "$SERIAL_LOG" >&2 || true
         exit 1
     fi
-    if grep -q "conchy: session ready" "$SERIAL_LOG" 2>/dev/null; then
+    if grep -q "$EXPECTED_MARKER" "$SERIAL_LOG" 2>/dev/null; then
         READY_FOUND=true
+        if [[ "$MODE" == "installer" ]]; then
+            sleep 3
+            break
+        fi
     fi
-    if [[ "$READY_FOUND" == true ]] && grep -q "CONCHY_DOCTOR_JSON_END" "$SERIAL_LOG" 2>/dev/null; then
+    if [[ "$MODE" == "live" && "$READY_FOUND" == true ]] && grep -q "CONCHY_DOCTOR_JSON_END" "$SERIAL_LOG" 2>/dev/null; then
         DOCTOR_EXIT="$(awk -F= '/^CONCHY_DOCTOR_EXIT=/{val=$2} END{gsub(/\r/,"",val); print val}' "$SERIAL_LOG")"
         break
     fi
@@ -163,14 +175,18 @@ for _ in $(seq 1 "$TIMEOUT_SECS"); do
 done
 
 if [[ "$READY_FOUND" != true ]]; then
-    echo "FAIL: истёк таймаут (${TIMEOUT_SECS}s) ожидания маркера 'conchy: session ready'" >&2
+    echo "FAIL: истёк таймаут (${TIMEOUT_SECS}s) ожидания маркера '${EXPECTED_MARKER}'" >&2
     tail -n 80 "$SERIAL_LOG" >&2 || true
     exit 1
 fi
 
-# Извлекаем вывод conchy-doctor --json из serial.log
-awk '{ line=$0; sub(/\r$/,"",line) } line=="CONCHY_DOCTOR_JSON_BEGIN"{flag=1; next} line=="CONCHY_DOCTOR_JSON_END"{flag=0} flag { print line }' "$SERIAL_LOG" > "$DOCTOR_JSON" || true
-echo "==> Маркер 'conchy: session ready' получен (CONCHY_DOCTOR_EXIT=${DOCTOR_EXIT:-missing})"
+if [[ "$MODE" == "live" ]]; then
+    # Извлекаем вывод conchy-doctor --json из serial.log
+    awk '{ line=$0; sub(/\r$/,"",line) } line=="CONCHY_DOCTOR_JSON_BEGIN"{flag=1; next} line=="CONCHY_DOCTOR_JSON_END"{flag=0} flag { print line }' "$SERIAL_LOG" > "$DOCTOR_JSON" || true
+    echo "==> Маркер 'conchy: session ready' получен (CONCHY_DOCTOR_EXIT=${DOCTOR_EXIT:-missing})"
+else
+    echo "==> Маркер 'conchy: installer ready' получен (режим TUI)"
+fi
 
 # Делаем QMP screendump, конвертируем PPM -> PNG и проверяем непустой экран
 python3 - "$QMP_SOCK" "$BOOT_PPM" "$BOOT_PNG" <<'PY'

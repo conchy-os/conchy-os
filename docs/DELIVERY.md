@@ -13,6 +13,7 @@
 | **D6** | Где живёт менеджер простоя | **Отдельный бинарь `conchy-idle`** под надзором `conchy-session` (сохраняется принцип «одна утилита — одна задача»). |
 | **D7** | В каком композиторе работает экран входа | **`conchy-wm` в режиме greeter** (единый стек Wayland/compositor без стороннего `cage`). |
 | **D9** | Отдельные репозитории или монорепо `conchy-tools` | **Отдельные репозитории** для компонентов Conchy (`conchy-doctor`, `conchy-greet`, `conchy-idle`, а далее `conchy-system`, `conchy-pkg`, `conchy-install`, …). |
+| **D10** | Модель установочного ISO и установщика | **Один гибридный TUI+Btrfs ISO (`conchy-YYYY.MM.DD-x86_64.iso`) без отдельного GUI-установщика:** по умолчанию загрузка в лёгкий `installer.sfs` (`kmscon` + `conchy-install` TUI), офлайн-развёртывание предсобранного сжатого Btrfs-образа `conchy-root.sfs` + локальный дельта-репозиторий железа `/LiveOS/conchy-repo` (с опциональным Wi-Fi/онлайном) и режим «Just Try» через `conchy-root.sfs` + `/LiveOS/try-overlay` без дублирования пакетов. |
 
 ---
 
