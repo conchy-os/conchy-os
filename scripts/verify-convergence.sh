@@ -103,8 +103,8 @@ if [[ "$MODE" == "simulate-docker" ]]; then
             echo "==> [1/3] Свежая установка conchy-desktop в $FRESH"
             XBPS_ARCH=x86_64 xbps-install -Syu -c /var/cache/xbps -r "$FRESH" -R "$REPO_ARG" -R "$VOID_ARG" \
                 base-files shadow runit-void conchy-desktop >/dev/null
-            "$FRESH/usr/bin/conchy-system" --root "$FRESH" --no-live-commands apply >/dev/null
-            "$FRESH/usr/bin/conchy-system" --root "$FRESH" --no-live-commands migrate >/dev/null
+            chroot "$FRESH" /usr/bin/conchy-system --root / --no-live-commands apply >/dev/null
+            chroot "$FRESH" /usr/bin/conchy-system --root / --no-live-commands migrate >/dev/null
 
             echo "==> [2/3] Имитация старой системы с дрейфом + обновление до текущего main в $OLD"
             XBPS_ARCH=x86_64 xbps-install -Syu -c /var/cache/xbps -r "$OLD" -R "$REPO_ARG" -R "$VOID_ARG" \
@@ -123,8 +123,8 @@ GREET
             # Обновляем старую систему до актуального conchy-desktop + запускаем conchy-system
             XBPS_ARCH=x86_64 xbps-install -Syu -c /var/cache/xbps -r "$OLD" -R "$REPO_ARG" -R "$VOID_ARG" \
                 conchy-desktop >/dev/null
-            "$OLD/usr/bin/conchy-system" --root "$OLD" --no-live-commands apply >/dev/null
-            "$OLD/usr/bin/conchy-system" --root "$OLD" --no-live-commands migrate >/dev/null
+            chroot "$OLD" /usr/bin/conchy-system --root / --no-live-commands apply >/dev/null
+            chroot "$OLD" /usr/bin/conchy-system --root / --no-live-commands migrate >/dev/null
 
             echo "==> [3/3] Сравнение свежего и обновлённого rootfs"
             exec bash "$SCRIPT_IN" --fresh "$FRESH" --upgraded "$OLD"
@@ -147,7 +147,11 @@ for label_root in "fresh:$FRESH_ROOT" "upgraded:$UPGRADED_ROOT"; do
         echo "FAIL ($label): отсутствует $root/usr/bin/conchy-system" >&2
         exit 1
     fi
-    "$root/usr/bin/conchy-system" --root "$root" --no-live-commands --json status > "$TMP_CMP/${label}-status.json"
+    if [[ "$(id -u)" -eq 0 ]]; then
+        chroot "$root" /usr/bin/conchy-system --root / --no-live-commands --json status > "$TMP_CMP/${label}-status.json"
+    else
+        "$root/usr/bin/conchy-system" --root "$root" --no-live-commands --json status > "$TMP_CMP/${label}-status.json"
+    fi
     python3 - "$label" "$TMP_CMP/${label}-status.json" <<'PY'
 import json, sys
 label, path = sys.argv[1:3]
