@@ -93,7 +93,7 @@ CI компонента: cargo fmt --check + cargo clippy --all-targets -D warni
 ```
 
 Для подключения репозитория на системе Void используются:
-- конфигурация репозитория `/etc/xbps.d/10-conchy.conf` (`repository=https://conchy-os.github.io/conchy-packages/current`);
+- конфигурация репозитория `/etc/xbps.d/10-conchy.conf` (`repository=https://conchy-os.github.io/conchy-packages/x86_64`);
 - публичный ключ подписи репозитория в `/var/db/xbps/keys/`, импортируемый при установке/сборке ISO.
 
 ---

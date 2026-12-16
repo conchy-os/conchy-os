@@ -261,6 +261,7 @@ copy_keys_into "$TARGET_MNT"
 TARGET_BASE_PKGS=(
     base-files
     runit-void
+    conchy-base
     conchy-desktop
     limine
     snapper
@@ -277,6 +278,7 @@ TARGET_BASE_PKGS=(
     sudo
     chrony
     linux
+    sof-firmware
     linux-firmware-amd
     linux-firmware-intel
     mesa-vulkan-intel
@@ -376,6 +378,7 @@ DELTA_PKGS=(
     qemu-ga
     spice-vdagent
     linux-headers
+    linux-mainline
     dkms
 )
 DELTA_REPO_ARGS=("${XBPS_REPO_ARGS[@]}")
@@ -422,7 +425,7 @@ rm -rf "$TARGET_PKGDB" "$DELTA_CACHE"
 echo "==> [3/5] Сборка лёгкого TUI-слоя (installer.sfs, zstd:${SFS_ZSTD_LEVEL}) и initramfs"
 copy_keys_into "$INST_ROOT"
 
-# Исключаем тяжёлый GPU/SOF firmware (~650 МБ) из лёгкого TUI-слоя (оставляем только сетевой firmware).
+# Исключаем тяжёлый GPU firmware (~650 МБ) из лёгкого TUI-слоя (оставляем сетевой и SOF firmware).
 mkdir -p "$INST_ROOT/etc/xbps.d"
 cat > "$INST_ROOT/etc/xbps.d/10-installer-slim.conf" <<'EOF'
 ignorepkg=linux-firmware
@@ -430,7 +433,6 @@ ignorepkg=linux-firmware-amd
 ignorepkg=linux-firmware-nvidia
 ignorepkg=linux-firmware-intel
 ignorepkg=linux-firmware-qualcomm
-ignorepkg=sof-firmware
 EOF
 
 INSTALLER_PKGS=(
@@ -639,7 +641,7 @@ for _ in $(seq 1 90); do
         if [ -n "$shell_pid" ] && [ -r "/proc/${shell_pid}/environ" ]; then
             while IFS= read -r -d '' kv; do
                 case "${kv%%=*}" in
-                    HOME|USER|LOGNAME|PATH|SHELL|LANG|LANGUAGE|TERM|TZ|XDG_*|WAYLAND_DISPLAY|DISPLAY|DBUS_SESSION_BUS_ADDRESS)
+                    HOME|USER|LOGNAME|PATH|SHELL|LANG|LANGUAGE|TERM|TZ|XDG_*|WAYLAND_DISPLAY|DISPLAY|DBUS_SESSION_BUS_ADDRESS|CONCHY_SOCKET|NIRI_SOCKET)
                         env_args+=("$kv") ;;
                 esac
             done < "/proc/${shell_pid}/environ"
