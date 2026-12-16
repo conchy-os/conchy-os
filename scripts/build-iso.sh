@@ -385,6 +385,9 @@ DELTA_REPO_ARGS=("${XBPS_REPO_ARGS[@]}")
 if XBPS_ARCH="$ARCH" xbps-query "${XBPS_REPO_ARGS[@]}" -R conchy-laptop >/dev/null 2>&1; then
     DELTA_PKGS+=(conchy-laptop)
 fi
+if XBPS_ARCH="$ARCH" xbps-query "${XBPS_REPO_ARGS[@]}" -R libfprint-goodix-27c6 >/dev/null 2>&1; then
+    DELTA_PKGS+=(libfprint-goodix-27c6)
+fi
 if [[ "$INCLUDE_NONFREE_DELTA" == true ]]; then
     DELTA_REPO_ARGS+=(-R "$VOID_NONFREE_REPO")
     DELTA_PKGS+=(
@@ -425,13 +428,13 @@ rm -rf "$TARGET_PKGDB" "$DELTA_CACHE"
 echo "==> [3/5] Сборка лёгкого TUI-слоя (installer.sfs, zstd:${SFS_ZSTD_LEVEL}) и initramfs"
 copy_keys_into "$INST_ROOT"
 
-# Исключаем тяжёлый GPU firmware (~650 МБ) из лёгкого TUI-слоя (оставляем сетевой и SOF firmware).
+# Исключаем тяжёлый AMD/NVIDIA/Qualcomm GPU firmware из лёгкого TUI-слоя, но оставляем
+# сетевой, SOF audio и Intel GPU firmware (нужен для Panther Lake Xe3 / Modern Intel iGPU).
 mkdir -p "$INST_ROOT/etc/xbps.d"
 cat > "$INST_ROOT/etc/xbps.d/10-installer-slim.conf" <<'EOF'
 ignorepkg=linux-firmware
 ignorepkg=linux-firmware-amd
 ignorepkg=linux-firmware-nvidia
-ignorepkg=linux-firmware-intel
 ignorepkg=linux-firmware-qualcomm
 EOF
 
@@ -712,7 +715,7 @@ GRUBEOF
 
 cat > "$ISO_STAGE/boot/grub/grub_conchy.cfg" <<'GRUBEOF'
 set default="install"
-set timeout=3
+set timeout=8
 
 insmod all_video
 insmod gfxterm
@@ -727,9 +730,21 @@ menuentry "Install Conchy OS" --id "install" {
     initrd "(${conchylive})/boot/initrd"
 }
 
+menuentry "Install Conchy OS (Xiaomi Book Pro 14 / Safe Keyboard & No-PSR)" --id "install-xiaomi" {
+    set gfxpayload=keep
+    linux "(${conchylive})/boot/vmlinuz" root=live:CDLABEL=CONCHY_LIVE ro init=/sbin/init rd.luks=0 rd.md=0 rd.dm=0 rd.overlay=1 rd.live.squashimg=installer.sfs conchy.mode=install i8042.dumbkbd=1 xe.enable_psr=0 loglevel=4 gpt add_efi_memmap console=tty0 console=ttyS0,115200
+    initrd "(${conchylive})/boot/initrd"
+}
+
 menuentry "Try Conchy OS Live (Just Try)" --id "live" {
     set gfxpayload=keep
     linux "(${conchylive})/boot/vmlinuz" root=live:CDLABEL=CONCHY_LIVE ro init=/sbin/init rd.luks=0 rd.md=0 rd.dm=0 rd.overlay=1 rd.live.squashimg=conchy-root.sfs conchy.mode=live live.user=conchy live.shell=/bin/bash loglevel=4 gpt add_efi_memmap console=tty0 console=ttyS0,115200
+    initrd "(${conchylive})/boot/initrd"
+}
+
+menuentry "Try Conchy OS Live (Xiaomi Book Pro 14 / Safe Keyboard & No-PSR)" --id "live-xiaomi" {
+    set gfxpayload=keep
+    linux "(${conchylive})/boot/vmlinuz" root=live:CDLABEL=CONCHY_LIVE ro init=/sbin/init rd.luks=0 rd.md=0 rd.dm=0 rd.overlay=1 rd.live.squashimg=conchy-root.sfs conchy.mode=live live.user=conchy live.shell=/bin/bash i8042.dumbkbd=1 xe.enable_psr=0 loglevel=4 gpt add_efi_memmap console=tty0 console=ttyS0,115200
     initrd "(${conchylive})/boot/initrd"
 }
 
