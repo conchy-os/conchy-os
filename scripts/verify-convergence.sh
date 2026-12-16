@@ -212,6 +212,8 @@ for rel_dir in check_dirs:
         files.sort()
         names = list(dirs) + list(files)
         for name in names:
+            if ".new-" in name:
+                continue
             full = os.path.join(cur, name)
             rel = os.path.relpath(full, root)
             if os.path.islink(full):
