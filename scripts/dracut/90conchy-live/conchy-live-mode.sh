@@ -48,11 +48,26 @@ if [ "$MODE" = "live" ]; then
     chmod 0440 "${NEWROOT}/etc/sudoers.d/99-conchy-live"
 
     # Enable desktop live services if present.
-    for svc in dbus polkitd seatd greetd NetworkManager chronyd; do
+    for svc in dbus polkitd seatd greetd NetworkManager chronyd power-profiles-daemon bluetoothd; do
         if [ -d "${NEWROOT}/etc/sv/${svc}" ]; then
             ln -sf "/etc/sv/${svc}" "${NEWROOT}/etc/runit/runsvdir/default/"
         fi
     done
+
+    # Apply DMI hardware device profile (e.g. sleep hooks / udev rules) in live mode
+    # without restarting running services, then reload udev rules so device rules apply.
+    if [ -x "${NEWROOT}/usr/bin/conchy-system" ]; then
+        cat >> "${NEWROOT}/etc/rc.local" <<'RCEOF'
+if [ -x /usr/bin/conchy-system ]; then
+    /usr/bin/conchy-system --no-live-commands apply >/run/conchy-live-apply.log 2>&1 || true
+    if command -v udevadm >/dev/null 2>&1; then
+        udevadm control --reload-rules 2>/dev/null || true
+        udevadm trigger --subsystem-match=power_supply --subsystem-match=input 2>/dev/null || true
+    fi
+fi
+RCEOF
+        chmod 0755 "${NEWROOT}/etc/rc.local"
+    fi
 
     # Start live readiness probe in background when live.user= is present.
     if [ -x "${NEWROOT}/usr/libexec/conchy-live-probe" ]; then

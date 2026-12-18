@@ -117,11 +117,16 @@ if [[ "$USE_DOCKER" == true ]]; then
         KEY_ABS="$(realpath "$KEY_PLIST")"
         KEY_MOUNT_ARGS=(-v "$(dirname "$KEY_ABS"):/conchy-key-dir:ro")
     fi
+    EMBED_MOUNT_ARGS=()
+    if [[ -n "$EMBED_REPO" && -d "$EMBED_REPO" ]]; then
+        EMBED_MOUNT_ARGS=(-v "$EMBED_REPO:$EMBED_REPO:ro")
+    fi
 
     exec docker run --rm --privileged \
         -v "$WORKSPACE_DIR:$WORKSPACE_DIR" \
         -v "$CACHE_DIR:/var/cache/xbps" \
         "${KEY_MOUNT_ARGS[@]}" \
+        "${EMBED_MOUNT_ARGS[@]}" \
         -w "$CONCHY_OS_DIR" \
         ghcr.io/void-linux/void-glibc-full:latest \
         sh -c '
@@ -210,10 +215,19 @@ copy_keys_into() {
 copy_keys_into "/"
 
 XBPS_REPO_ARGS=()
+XBPS_QUERY_REPO_ARGS=()
 if [[ -n "$EMBED_REPO" && -d "$EMBED_REPO" ]]; then
     XBPS_REPO_ARGS+=(-R "$EMBED_REPO")
+    XBPS_QUERY_REPO_ARGS+=(--repository="$EMBED_REPO")
 fi
 XBPS_REPO_ARGS+=(-R "$CONCHY_REPO" -R "$VOID_REPO")
+XBPS_QUERY_REPO_ARGS+=(--repository="$CONCHY_REPO" --repository="$VOID_REPO")
+
+xbps_repo_has_pkg() {
+    local root="$1"
+    local pkg="$2"
+    XBPS_ARCH="$ARCH" xbps-query -i -r "$root" "${XBPS_QUERY_REPO_ARGS[@]}" -R "$pkg" >/dev/null 2>&1
+}
 
 mount_api_fs() {
     local root="$1"
@@ -277,7 +291,17 @@ TARGET_BASE_PKGS=(
     NetworkManager
     sudo
     chrony
-    linux
+    linux-mainline
+    linux-mainline-headers
+    dkms
+    zstd
+    intel-thc-hid-dkms
+    fprintd
+    libfprint-goodix-27c6
+    brightnessctl
+    power-profiles-daemon
+    upower
+    linux-firmware
     sof-firmware
     linux-firmware-amd
     linux-firmware-intel
@@ -286,7 +310,10 @@ TARGET_BASE_PKGS=(
     mesa-vulkan-radeon
     mesa-vaapi
 )
-if [[ -z "$LOCAL_INSTALL_BIN" ]] || XBPS_ARCH="$ARCH" xbps-query "${XBPS_REPO_ARGS[@]}" -R conchy-install >/dev/null 2>&1; then
+if [[ -n "$LOCAL_INSTALL_BIN" ]]; then
+    XBPS_ARCH="$ARCH" xbps-install -S -r "$TARGET_MNT" "${XBPS_REPO_ARGS[@]}" >/dev/null 2>&1 || true
+fi
+if [[ -z "$LOCAL_INSTALL_BIN" ]] || xbps_repo_has_pkg "$TARGET_MNT" conchy-install; then
     TARGET_BASE_PKGS+=(conchy-install)
 fi
 
@@ -308,16 +335,64 @@ mount_api_fs "$TARGET_MNT"
 chroot "$TARGET_MNT" env -i PATH="/usr/sbin:/usr/bin:/sbin:/bin" xbps-reconfigure -f base-files
 chroot "$TARGET_MNT" env -i PATH="/usr/sbin:/usr/bin:/sbin:/bin" xbps-reconfigure -fa
 
-# PipeWire/WirePlumber маршрутизация и права _greeter (без live-специфики!).
-mkdir -p "$TARGET_MNT/etc/pipewire/pipewire.conf.d" "$TARGET_MNT/etc/alsa/conf.d"
-[[ -f "$TARGET_MNT/usr/share/examples/wireplumber/10-wireplumber.conf" ]] && \
-    ln -sf /usr/share/examples/wireplumber/10-wireplumber.conf "$TARGET_MNT/etc/pipewire/pipewire.conf.d/"
-[[ -f "$TARGET_MNT/usr/share/examples/pipewire/20-pipewire-pulse.conf" ]] && \
-    ln -sf /usr/share/examples/pipewire/20-pipewire-pulse.conf "$TARGET_MNT/etc/pipewire/pipewire.conf.d/"
+# Гарантируем, что модули Intel THC (тачскрин Panther Lake / Lunar Lake) доступны для всех ядер >= 6.13
+# (либо собраны DKMS, либо встроены в ядро как CONFIG_INTEL_THC_HID=y).
+FOUND_KVER=0
+for kdir in "$TARGET_MNT/lib/modules"/*; do
+    [[ -d "$kdir" ]] || continue
+    kver="$(basename "$kdir")"
+    [[ "$kver" =~ ^[0-9]+\.[0-9]+ ]] || continue
+    FOUND_KVER=1
+    kmaj="${kver%%.*}"
+    krest="${kver#*.}"
+    kmin="${krest%%.*}"
+    if (( kmaj < 6 || (kmaj == 6 && kmin < 13) )); then
+        continue
+    fi
+    kcfg=""
+    for cand in "$TARGET_MNT/boot/config-$kver" "$kdir/build/.config"; do
+        [[ -f "$cand" ]] && { kcfg="$cand"; break; }
+    done
+    if [[ -n "$kcfg" ]] && grep -q '^CONFIG_INTEL_THC_HID=y$' "$kcfg"; then
+        continue
+    fi
+    for mod in intel-thc intel-quicki2c intel-quickspi; do
+        if ! find "$kdir" -name "${mod}.ko*" | grep -q .; then
+            echo "ОШИБКА: модуль ${mod} не найден/не собран DKMS для ядра $kver" >&2
+            exit 1
+        fi
+    done
+done
+if (( FOUND_KVER == 0 )); then
+    echo "ОШИБКА: в $TARGET_MNT/lib/modules не найдено ни одного ядра" >&2
+    exit 1
+fi
+
+# Безопасная интеграция pam_fprintd.so в sudo и greetd:
+# префикс `-auth` не ломает вход, если fprintd удалён, `timeout=10` предотвращает долгое
+# зависание при недоступном сканере, а `sufficient` переходит к паролю без блокировки.
+if [[ -f "$TARGET_MNT/etc/pam.d/sudo" ]] && ! grep -q 'pam_fprintd\.so' "$TARGET_MNT/etc/pam.d/sudo"; then
+    sed -i '0,/^auth[[:space:]]/{s/^auth[[:space:]]/-auth\t\tsufficient\tpam_fprintd.so timeout=10\n&/}' "$TARGET_MNT/etc/pam.d/sudo"
+fi
+if [[ -f "$TARGET_MNT/etc/pam.d/greetd" ]] && ! grep -q 'pam_fprintd\.so' "$TARGET_MNT/etc/pam.d/greetd"; then
+    sed -i '0,/^auth[[:space:]]\+include[[:space:]]\+system-local-login/{s/^auth[[:space:]]\+include[[:space:]]\+system-local-login/auth       required     pam_shells.so\n-auth      sufficient   pam_fprintd.so timeout=10\n&/}' "$TARGET_MNT/etc/pam.d/greetd"
+fi
+
+# ALSA → PipeWire маршрутизация и libinput quirks (PipeWire/WirePlumber запускает conchy-session,
+# поэтому НЕ кладём дублирующие 10-wireplumber.conf / 20-pipewire-pulse.conf в /etc/pipewire/pipewire.conf.d).
+mkdir -p "$TARGET_MNT/etc/alsa/conf.d" "$TARGET_MNT/etc/libinput"
 [[ -f "$TARGET_MNT/usr/share/alsa/alsa.conf.d/50-pipewire.conf" ]] && \
     ln -sf /usr/share/alsa/alsa.conf.d/50-pipewire.conf "$TARGET_MNT/etc/alsa/conf.d/"
 [[ -f "$TARGET_MNT/usr/share/alsa/alsa.conf.d/99-pipewire-default.conf" ]] && \
     ln -sf /usr/share/alsa/alsa.conf.d/99-pipewire-default.conf "$TARGET_MNT/etc/alsa/conf.d/"
+if [[ ! -f "$TARGET_MNT/etc/libinput/local-overrides.quirks" ]]; then
+    cat > "$TARGET_MNT/etc/libinput/local-overrides.quirks" <<'QUIRKEOF'
+[Xiaomi Book Pro 14 BLTP7853 Touchpad]
+MatchName=*BLTP7853*
+MatchUdevType=touchpad
+AttrEventCode=-ABS_MT_PRESSURE;-ABS_PRESSURE;
+QUIRKEOF
+fi
 
 if chroot "$TARGET_MNT" id _greeter >/dev/null 2>&1; then
     chroot "$TARGET_MNT" usermod -aG video,input,_seatd _greeter || true
@@ -325,11 +400,13 @@ fi
 if [[ -x "$TARGET_MNT/usr/bin/dconf" ]]; then
     chroot "$TARGET_MNT" /usr/bin/dconf update || true
 fi
+# Сначала размонтируем /sys хоста, чтобы conchy-system не запекал DMI-профиль
+# сборочной машины (например, TM2424 или MacBook) в универсальный conchy-root.sfs.
+umount_api_fs "$TARGET_MNT"
 if [[ -x "$TARGET_MNT/usr/bin/conchy-system" ]]; then
     "$TARGET_MNT/usr/bin/conchy-system" --root "$TARGET_MNT" --no-live-commands apply || true
     "$TARGET_MNT/usr/bin/conchy-system" --root "$TARGET_MNT" --no-live-commands migrate || true
 fi
-umount_api_fs "$TARGET_MNT"
 
 # Сохраняем копию pkgdb образа, чтобы дельта-репозиторий содержал ТОЛЬКО отсутствующие пакеты.
 mkdir -p "$TARGET_PKGDB/var/db"
@@ -340,9 +417,10 @@ mkdir -p "$TARGET_MNT/usr/lib/conchy/boot-stash"
 cp -a "$TARGET_MNT"/boot/vmlinuz-* "$TARGET_MNT/usr/lib/conchy/boot-stash/"
 rm -rf "$TARGET_MNT"/boot/*
 
-# Стерилизация образа: удаляем кеши, логи, machine-id и временные файлы.
+# Стерилизация образа: удаляем кеши, логи, machine-id, сборочный ключ DKMS MOK и временные файлы.
 rm -rf "$TARGET_MNT"/var/cache/xbps/* "$TARGET_MNT"/var/log/* "$TARGET_MNT"/tmp/* "$TARGET_MNT"/var/tmp/* \
-    "$TARGET_MNT/etc/machine-id" "$TARGET_MNT/var/lib/dbus/machine-id" "$TARGET_MNT/etc/resolv.conf"
+    "$TARGET_MNT/etc/machine-id" "$TARGET_MNT/var/lib/dbus/machine-id" "$TARGET_MNT/etc/resolv.conf" \
+    "$TARGET_MNT/var/lib/dkms/mok.key" "$TARGET_MNT/var/lib/dkms/mok.pub"
 
 umount "$TARGET_MNT/var/cache" "$TARGET_MNT/var/log" "$TARGET_MNT/.snapshots" "$TARGET_MNT/home" "$TARGET_MNT"
 
@@ -377,16 +455,19 @@ echo "==> [2/5] Сборка офлайн-репозитория аппарат�
 DELTA_PKGS=(
     qemu-ga
     spice-vdagent
-    linux-headers
-    linux-mainline
+    linux-mainline-headers
+    linux
     dkms
 )
 DELTA_REPO_ARGS=("${XBPS_REPO_ARGS[@]}")
-if XBPS_ARCH="$ARCH" xbps-query "${XBPS_REPO_ARGS[@]}" -R conchy-laptop >/dev/null 2>&1; then
+if xbps_repo_has_pkg "$TARGET_PKGDB" conchy-laptop; then
     DELTA_PKGS+=(conchy-laptop)
 fi
-if XBPS_ARCH="$ARCH" xbps-query "${XBPS_REPO_ARGS[@]}" -R libfprint-goodix-27c6 >/dev/null 2>&1; then
+if xbps_repo_has_pkg "$TARGET_PKGDB" libfprint-goodix-27c6; then
     DELTA_PKGS+=(libfprint-goodix-27c6)
+fi
+if xbps_repo_has_pkg "$TARGET_PKGDB" intel-thc-hid-dkms; then
+    DELTA_PKGS+=(intel-thc-hid-dkms)
 fi
 if [[ "$INCLUDE_NONFREE_DELTA" == true ]]; then
     DELTA_REPO_ARGS+=(-R "$VOID_NONFREE_REPO")
@@ -400,22 +481,36 @@ fi
 
 # Загружаем недостающие дельта-пакеты в общий кеш (без повторного скачивания базовых пакетов)
 # и переносим в /LiveOS/conchy-repo ТОЛЬКО пакеты, отсутствующие в conchy-root.img.
+# Локальные репозитории (--embed-repo / локальный --repo) xbps-install -D не копирует в $CACHE_DIR,
+# поэтому ищем файлы и в них тоже, и падаем с ошибкой, если дельта-пакет потерялся.
 XBPS_ARCH="$ARCH" xbps-install -Sy -D -r "$TARGET_PKGDB" -c "$CACHE_DIR" "${DELTA_REPO_ARGS[@]}" "${DELTA_PKGS[@]}"
 mapfile -t DELTA_PKGVERS < <(
     XBPS_ARCH="$ARCH" xbps-install -n -r "$TARGET_PKGDB" "${DELTA_REPO_ARGS[@]}" "${DELTA_PKGS[@]}" \
         | awk '$2 == "install" || $2 == "update" { print $1 }'
 )
 echo "==> Дельта-пакетов для /LiveOS/conchy-repo: ${#DELTA_PKGVERS[@]}"
+DELTA_SEARCH_DIRS=()
+[[ -n "$EMBED_REPO" && -d "$EMBED_REPO" ]] && DELTA_SEARCH_DIRS+=("$EMBED_REPO")
+[[ -d "$CONCHY_REPO" ]] && DELTA_SEARCH_DIRS+=("$CONCHY_REPO")
+DELTA_SEARCH_DIRS+=("$CACHE_DIR")
 for pkgver in "${DELTA_PKGVERS[@]}"; do
-    for ext in ".${ARCH}.xbps" ".noarch.xbps"; do
-        f="$CACHE_DIR/${pkgver}${ext}"
-        if [[ -f "$f" ]]; then
-            cp -a "$f" "$ISO_STAGE/LiveOS/conchy-repo/"
-            [[ -f "${f}.sig2" ]] && cp -a "${f}.sig2" "$ISO_STAGE/LiveOS/conchy-repo/"
-            [[ -f "${f}.sig" ]] && cp -a "${f}.sig" "$ISO_STAGE/LiveOS/conchy-repo/"
-            break
-        fi
+    found_pkg=""
+    for sdir in "${DELTA_SEARCH_DIRS[@]}"; do
+        for ext in ".${ARCH}.xbps" ".noarch.xbps"; do
+            f="$sdir/${pkgver}${ext}"
+            if [[ -f "$f" ]]; then
+                cp -a "$f" "$ISO_STAGE/LiveOS/conchy-repo/"
+                [[ -f "${f}.sig2" ]] && cp -a "${f}.sig2" "$ISO_STAGE/LiveOS/conchy-repo/"
+                [[ -f "${f}.sig" ]] && cp -a "${f}.sig" "$ISO_STAGE/LiveOS/conchy-repo/"
+                found_pkg="$f"
+                break 2
+            fi
+        done
     done
+    if [[ -z "$found_pkg" ]]; then
+        echo "ОШИБКА: дельта-пакет ${pkgver} не найден ни в одном локальном репозитории или кеше (${DELTA_SEARCH_DIRS[*]})" >&2
+        exit 1
+    fi
 done
 if compgen -G "$ISO_STAGE/LiveOS/conchy-repo/*.xbps" >/dev/null; then
     XBPS_ARCH="$ARCH" xbps-rindex -a "$ISO_STAGE/LiveOS/conchy-repo"/*.xbps >/dev/null
@@ -452,7 +547,7 @@ INSTALLER_PKGS=(
     device-mapper
     zstd
     ncurses
-    linux
+    linux-mainline
     linux-firmware-network
     kmscon
     dejavu-fonts-ttf
@@ -473,7 +568,10 @@ INSTALLER_PKGS=(
     xbps
     sudo
 )
-if [[ -z "$LOCAL_INSTALL_BIN" ]] || XBPS_ARCH="$ARCH" xbps-query "${XBPS_REPO_ARGS[@]}" -R conchy-install >/dev/null 2>&1; then
+if [[ -n "$LOCAL_INSTALL_BIN" ]]; then
+    XBPS_ARCH="$ARCH" xbps-install -S -r "$INST_ROOT" "${XBPS_REPO_ARGS[@]}" >/dev/null 2>&1 || true
+fi
+if [[ -z "$LOCAL_INSTALL_BIN" ]] || xbps_repo_has_pkg "$INST_ROOT" conchy-install; then
     INSTALLER_PKGS+=(conchy-install)
 fi
 
@@ -720,31 +818,31 @@ set timeout=8
 insmod all_video
 insmod gfxterm
 if loadfont "(${conchylive})/boot/grub/fonts/unicode.pf2"; then
-    set gfxmode=auto
+    set gfxmode=1280x800,1280x720,1024x768,auto
     terminal_output gfxterm
 fi
 
 menuentry "Install Conchy OS" --id "install" {
     set gfxpayload=keep
-    linux "(${conchylive})/boot/vmlinuz" root=live:CDLABEL=CONCHY_LIVE ro init=/sbin/init rd.luks=0 rd.md=0 rd.dm=0 rd.overlay=1 rd.live.squashimg=installer.sfs conchy.mode=install loglevel=4 gpt add_efi_memmap console=tty0 console=ttyS0,115200
+    linux "(${conchylive})/boot/vmlinuz" root=live:CDLABEL=CONCHY_LIVE ro init=/sbin/init rd.luks=0 rd.md=0 rd.dm=0 rd.overlay=1 rd.live.squashimg=installer.sfs conchy.mode=install quiet loglevel=3 gpt add_efi_memmap console=tty0 console=ttyS0,115200
     initrd "(${conchylive})/boot/initrd"
 }
 
 menuentry "Install Conchy OS (Xiaomi Book Pro 14 / Safe Keyboard & No-PSR)" --id "install-xiaomi" {
     set gfxpayload=keep
-    linux "(${conchylive})/boot/vmlinuz" root=live:CDLABEL=CONCHY_LIVE ro init=/sbin/init rd.luks=0 rd.md=0 rd.dm=0 rd.overlay=1 rd.live.squashimg=installer.sfs conchy.mode=install i8042.dumbkbd=1 xe.enable_psr=0 loglevel=4 gpt add_efi_memmap console=tty0 console=ttyS0,115200
+    linux "(${conchylive})/boot/vmlinuz" root=live:CDLABEL=CONCHY_LIVE ro init=/sbin/init rd.luks=0 rd.md=0 rd.dm=0 rd.overlay=1 rd.live.squashimg=installer.sfs conchy.mode=install i8042.dumbkbd=1 xe.enable_psr=0 quiet loglevel=3 gpt add_efi_memmap console=tty0 console=ttyS0,115200
     initrd "(${conchylive})/boot/initrd"
 }
 
 menuentry "Try Conchy OS Live (Just Try)" --id "live" {
     set gfxpayload=keep
-    linux "(${conchylive})/boot/vmlinuz" root=live:CDLABEL=CONCHY_LIVE ro init=/sbin/init rd.luks=0 rd.md=0 rd.dm=0 rd.overlay=1 rd.live.squashimg=conchy-root.sfs conchy.mode=live live.user=conchy live.shell=/bin/bash loglevel=4 gpt add_efi_memmap console=tty0 console=ttyS0,115200
+    linux "(${conchylive})/boot/vmlinuz" root=live:CDLABEL=CONCHY_LIVE ro init=/sbin/init rd.luks=0 rd.md=0 rd.dm=0 rd.overlay=1 rd.live.squashimg=conchy-root.sfs conchy.mode=live live.user=conchy live.shell=/bin/bash quiet loglevel=3 gpt add_efi_memmap console=tty0 console=ttyS0,115200
     initrd "(${conchylive})/boot/initrd"
 }
 
 menuentry "Try Conchy OS Live (Xiaomi Book Pro 14 / Safe Keyboard & No-PSR)" --id "live-xiaomi" {
     set gfxpayload=keep
-    linux "(${conchylive})/boot/vmlinuz" root=live:CDLABEL=CONCHY_LIVE ro init=/sbin/init rd.luks=0 rd.md=0 rd.dm=0 rd.overlay=1 rd.live.squashimg=conchy-root.sfs conchy.mode=live live.user=conchy live.shell=/bin/bash i8042.dumbkbd=1 xe.enable_psr=0 loglevel=4 gpt add_efi_memmap console=tty0 console=ttyS0,115200
+    linux "(${conchylive})/boot/vmlinuz" root=live:CDLABEL=CONCHY_LIVE ro init=/sbin/init rd.luks=0 rd.md=0 rd.dm=0 rd.overlay=1 rd.live.squashimg=conchy-root.sfs conchy.mode=live live.user=conchy live.shell=/bin/bash i8042.dumbkbd=1 xe.enable_psr=0 quiet loglevel=3 gpt add_efi_memmap console=tty0 console=ttyS0,115200
     initrd "(${conchylive})/boot/initrd"
 }
 

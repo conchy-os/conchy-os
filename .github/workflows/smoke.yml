@@ -58,7 +58,6 @@ jobs:
           fi
           ./scripts/smoke-test-vm.sh \
             --gpu soft \
-            --uefi \
             --timeout 240 \
             ${NO_KVM_FLAG} \
             --out "out/smoke-report" \
