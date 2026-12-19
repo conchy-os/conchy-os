@@ -54,7 +54,7 @@ window-rule {
 
 // Правило для терминала
 window-rule {
-    match app-id=r#"alacritty"#
+    match app-id=r#"ghostty"#
     default-column-width { proportion 0.5; }
 }
 
@@ -65,7 +65,7 @@ spawn-at-startup "hyprpaper"
 spawn-at-startup "conchy-shell"
 
 // Стартовый терминал
-spawn-at-startup "alacritty"
+spawn-at-startup "ghostty"
 
 hotkey-overlay {
     skip-at-startup
@@ -76,8 +76,8 @@ binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
 
     // Запуск терминала и лаунчера
-    Mod+Return { spawn "alacritty"; }
-    Mod+T { spawn "alacritty"; }
+    Mod+Return { spawn "ghostty"; }
+    Mod+T { spawn "ghostty"; }
     Mod+D { spawn "conchy-shell" "toggle-launcher"; }
     Mod+Shift+D { spawn "fuzzel"; }
     Mod+I { spawn "conchy-shell" "toggle-control-center"; }

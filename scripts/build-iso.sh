@@ -345,7 +345,7 @@ for kdir in "$TARGET_MNT/lib/modules"/*; do
     FOUND_KVER=1
     kmaj="${kver%%.*}"
     krest="${kver#*.}"
-    kmin="${krest%%.*}"
+    kmin="${krest%%[^0-9]*}"
     if (( kmaj < 6 || (kmaj == 6 && kmin < 13) )); then
         continue
     fi

@@ -88,7 +88,7 @@ echo "  • Рабочий каталог компонентов: $WORKSPACE_DIR
 echo "  • Конфиг: $CONFIG"
 echo "  • Управление в окне: клавиша Mod = Alt (не трогает Super в Hyprland)"
 echo "  • Хоткеи внутри окна:"
-echo "      Alt + Enter / Alt + T  -> Терминал (alacritty)"
+echo "      Alt + Enter / Alt + T  -> Терминал (ghostty)"
 echo "      Alt + D                -> Лаунчер Conchy Shell (Alt+Shift+D fuzzel)"
 echo "      Alt + I                -> Центр управления Conchy Shell"
 echo "      Alt + Q                -> Закрыть окно"
