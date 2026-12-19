@@ -26,12 +26,18 @@ if [ "$MODE" = "live" ]; then
     LIVE_USER="$(getarg live.user)"
     [ -z "$LIVE_USER" ] && LIVE_USER="conchy"
     LIVE_SHELL="$(getarg live.shell)"
-    [ -z "$LIVE_SHELL" ] && LIVE_SHELL="/bin/bash"
+    if [ -z "$LIVE_SHELL" ]; then
+        if [ -x "${NEWROOT}/usr/bin/fish" ]; then
+            LIVE_SHELL="/usr/bin/fish"
+        else
+            LIVE_SHELL="/bin/bash"
+        fi
+    fi
 
     if ! chroot "${NEWROOT}" id -u "$LIVE_USER" >/dev/null 2>&1; then
         chroot "${NEWROOT}" /bin/sh -c "
             gs=''
-            for g in wheel video input audio network _seatd; do
+            for g in wheel video input audio network _seatd docker; do
                 grep -q \"^\${g}:\" /etc/group && gs=\"\${gs:+\$gs,}\$g\"
             done
             if [ -n \"\$gs\" ]; then
@@ -48,7 +54,7 @@ if [ "$MODE" = "live" ]; then
     chmod 0440 "${NEWROOT}/etc/sudoers.d/99-conchy-live"
 
     # Enable desktop live services if present.
-    for svc in dbus polkitd seatd greetd NetworkManager chronyd power-profiles-daemon bluetoothd; do
+    for svc in dbus polkitd seatd greetd NetworkManager chronyd power-profiles-daemon bluetoothd docker; do
         if [ -d "${NEWROOT}/etc/sv/${svc}" ]; then
             ln -sf "/etc/sv/${svc}" "${NEWROOT}/etc/runit/runsvdir/default/"
         fi

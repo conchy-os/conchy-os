@@ -394,6 +394,13 @@ AttrEventCode=-ABS_MT_PRESSURE;-ABS_PRESSURE;
 QUIRKEOF
 fi
 
+# Настраиваем системный репозиторий Flathub (если установлен flatpak).
+if [[ -x "$TARGET_MNT/usr/bin/flatpak" ]]; then
+    cp -f /etc/resolv.conf "$TARGET_MNT/etc/resolv.conf" 2>/dev/null || true
+    chroot "$TARGET_MNT" flatpak remote-add --if-not-exists flathub \
+        https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 || true
+fi
+
 if chroot "$TARGET_MNT" id _greeter >/dev/null 2>&1; then
     chroot "$TARGET_MNT" usermod -aG video,input,_seatd _greeter || true
 fi
@@ -712,7 +719,7 @@ Type=Application
 Name=Install Conchy
 GenericName=OS Installer
 Comment=Install Conchy OS onto local disk
-Exec=alacritty -e sudo conchy-install
+Exec=ghostty -e sudo conchy-install
 Icon=system-software-install
 Categories=System;
 Keywords=install;installer;conchy;void;
