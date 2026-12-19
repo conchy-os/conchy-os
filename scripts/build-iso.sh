@@ -419,9 +419,13 @@ fi
 mkdir -p "$TARGET_PKGDB/var/db"
 cp -a "$TARGET_MNT/var/db/xbps" "$TARGET_PKGDB/var/db/xbps"
 
-# Прячем ядро в /usr/lib/conchy/boot-stash и очищаем @/boot (избегаем скрытого дублирования под ESP).
+# Сохраняем ядра и конфигурации из пакетов перед очисткой @/boot (избегаем дублирования под ESP).
 mkdir -p "$TARGET_MNT/usr/lib/conchy/boot-stash"
 cp -a "$TARGET_MNT"/boot/vmlinuz-* "$TARGET_MNT/usr/lib/conchy/boot-stash/"
+for kernel_config in "$TARGET_MNT"/boot/config-*; do
+    [[ -f "$kernel_config" ]] || continue
+    cp -a "$kernel_config" "$TARGET_MNT/usr/lib/conchy/boot-stash/"
+done
 rm -rf "$TARGET_MNT"/boot/*
 
 # Стерилизация образа: удаляем кеши, логи, machine-id, сборочный ключ DKMS MOK и временные файлы.
