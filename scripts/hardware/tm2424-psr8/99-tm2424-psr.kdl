@@ -1,0 +1,2 @@
+// The initramfs selects PSR per Xe build. Stock Xe defaults to off via modprobe.d.
+kernel-param "xe.enable_psr" present=false

@@ -1,0 +1,58 @@
+diff --git a/drivers/gpu/drm/i915/display/intel_psr.c b/drivers/gpu/drm/i915/display/intel_psr.c
+--- a/drivers/gpu/drm/i915/display/intel_psr.c
++++ b/drivers/gpu/drm/i915/display/intel_psr.c
+@@ -521,6 +521,10 @@
+ 		y = 1;
+ 
+ exit:
++	/* EDO 0x4503 reports four lines but corrupts updates not aligned to eight. */
++	if (intel_has_dpcd_quirk(intel_dp, QUIRK_PSR2_MIN_SU_Y_GRANULARITY_8))
++		y = max_t(u8, y, 8);
++
+ 	connector->dp.psr_caps.su_w_granularity = le16_to_cpu(w);
+ 	connector->dp.psr_caps.su_y_granularity = y;
+ }
+diff --git a/drivers/gpu/drm/i915/display/intel_quirks.h b/drivers/gpu/drm/i915/display/intel_quirks.h
+--- a/drivers/gpu/drm/i915/display/intel_quirks.h
++++ b/drivers/gpu/drm/i915/display/intel_quirks.h
+@@ -24,6 +24,7 @@
+ 	QUIRK_DISABLE_EDP_PANEL_REPLAY,
+ 	QUIRK_DISABLE_PSR2,
+ 	QUIRK_ENABLE_DPCD_BACKLIGHT,
++	QUIRK_PSR2_MIN_SU_Y_GRANULARITY_8,
+ };
+ 
+ void intel_init_quirks(struct intel_display *display);
+diff --git a/drivers/gpu/drm/i915/display/intel_quirks.c b/drivers/gpu/drm/i915/display/intel_quirks.c
+--- a/drivers/gpu/drm/i915/display/intel_quirks.c
++++ b/drivers/gpu/drm/i915/display/intel_quirks.c
+@@ -106,6 +106,14 @@
+ 
+ 	intel_set_dpcd_quirk(intel_dp, QUIRK_ENABLE_DPCD_BACKLIGHT);
+ 	drm_info(display->drm, "Applying Enable DPCD Backlight quirk\n");
++}
++
++static void quirk_psr2_min_su_y_granularity_8(struct intel_dp *intel_dp)
++{
++	struct intel_display *display = to_intel_display(intel_dp);
++
++	intel_set_dpcd_quirk(intel_dp, QUIRK_PSR2_MIN_SU_Y_GRANULARITY_8);
++	drm_info(display->drm, "Applying PSR2 minimum SU Y granularity of 8 quirk\n");
+ }
+ 
+ struct intel_quirk {
+@@ -313,6 +321,14 @@
+ 		.sink_oui = SINK_OUI(0x38, 0xec, 0x11),
+ 		.hook = quirk_enable_dpcd_backlight,
+ 	},
++	/* Xiaomi Book Pro 14 2026, TM2424, Panther Lake B080 */
++	{
++		.device = 0xb080,
++		.subsystem_vendor = 0x1d72,
++		.subsystem_device = 0x2424,
++		.sink_oui = SINK_OUI(0x94, 0x0b, 0xd5),
++		.hook = quirk_psr2_min_su_y_granularity_8,
++	},
+ };
+ 
+ void intel_init_quirks(struct intel_display *display)
