@@ -375,7 +375,7 @@ if [[ -f "$TARGET_MNT/etc/pam.d/sudo" ]] && ! grep -q 'pam_fprintd\.so' "$TARGET
     sed -i '0,/^auth[[:space:]]/{s/^auth[[:space:]]/-auth\t\tsufficient\tpam_fprintd.so timeout=10\n&/}' "$TARGET_MNT/etc/pam.d/sudo"
 fi
 if [[ -f "$TARGET_MNT/etc/pam.d/greetd" ]] && ! grep -q 'pam_fprintd\.so' "$TARGET_MNT/etc/pam.d/greetd"; then
-    sed -i '0,/^auth[[:space:]]\+include[[:space:]]\+system-local-login/{s/^auth[[:space:]]\+include[[:space:]]\+system-local-login/auth       required     pam_shells.so\n-auth      sufficient   pam_fprintd.so timeout=10\n&/}' "$TARGET_MNT/etc/pam.d/greetd"
+    sed -i '0,/^auth[[:space:]]\+include[[:space:]]\+system-local-login/{s/^auth[[:space:]]\+include[[:space:]]\+system-local-login/auth       required     pam_shells.so\n-auth      sufficient   pam_fprintd.so max-tries=1 timeout=10\n&/}' "$TARGET_MNT/etc/pam.d/greetd"
 fi
 
 # ALSA → PipeWire маршрутизация и libinput quirks (PipeWire/WirePlumber запускает conchy-session,
