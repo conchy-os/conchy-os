@@ -1,8 +1,10 @@
 # Новости rolling-релиза Conchy OS
 
-Каталог содержит объявления о важных изменениях в rolling-релизе Conchy OS.
-Утилита `conchy-update` и модуль `;upd` в `conchy-shell` показывают непрочитанные
-новости перед обновлением.
+[Conchy OS](../README.md) · [Менеджер обновлений](https://github.com/conchy-os/conchy-pkg) · [Пример объявления](2026-12-09-rolling-news-launch.md)
+
+Выполните `conchy-update --news`, чтобы прочитать объявления до установки пакетов. Для обработки скриптом добавьте `--json`.
+
+В Conchy Shell непрочитанные новости доступны в меню `;pkg`.
 
 ## Формат файла
 
@@ -25,4 +27,4 @@ requires_action: false
 - `date` — дата публикации в формате `YYYY-MM-DD` (обязательно).
 - `requires_action` — `true` или `false` (по умолчанию `false`).
   Если `true`, `conchy-update` останавливает обновление до явного подтверждения
-  прочтения (`conchy-update --ack-news <id>` или подтверждение в интерактивном режиме / `;upd`).
+  прочтения (`conchy-update --ack-news <id>` или подтверждение в интерактивном режиме / `;pkg`).

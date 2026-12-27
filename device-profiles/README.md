@@ -1,5 +1,9 @@
 # Профили устройств Conchy OS (`device-profiles/`)
 
+[Conchy OS](../README.md) · [Conchy System](https://github.com/conchy-os/conchy-system) · [Xiaomi TM2424](xiaomi/tm2424.kdl) · [MacBook Pro](apple/macbookpro.kdl)
+
+Выполните `conchy-system device-profile`, чтобы увидеть данные DMI и выбранный профиль. Команда не применяет настройки.
+
 Каталог содержит декларативные KDL-профили оборудования для конкретных моделей ноутбуков и ПК.
 `conchy-system apply` автоматически подбирает подходящий профиль по данным DMI (`/sys/class/dmi/id`)
 и применяет его поверх базовых настроек (`/usr/share/conchy/system/*.kdl`), но ниже локальных
