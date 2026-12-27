@@ -44,6 +44,7 @@ conchy-os/
 └── docs/
     ├── ARCHITECTURE.md       # Архитектура окружения и компонентов
     ├── DELIVERY.md           # Четырёхслойная модель доставки изменений (rolling)
+    ├── FIREFOX_SCALING.md    # Масштаб Firefox на экранах с разной плотностью пикселей
     ├── RESEARCH.md           # Сравнительный анализ форков Niri и решений проблем
     ├── SOFTWARE_RENDERING.md # Работа на llvmpipe/lavapipe и профили QEMU
     └── roadmap.html          # Интерактивная дорожная карта проекта
